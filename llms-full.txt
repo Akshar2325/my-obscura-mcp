@@ -1,0 +1,394 @@
+# Self-Host Obscura Browser MCP for Free
+
+> Full text mirror of https://akshar2325.github.io/my-obscura-mcp/ — last updated 2026-12-08. Written for developers and AI agents; every command and file below is complete.
+
+Deploy Obscura, a Rust + V8 headless-browser MCP server, on a free host behind Caddy, protected by a Bearer token, and kept awake by a public health route. No Chromium, no local install, about ten minutes.
+
+## At a glance
+
+- Runtime footprint: ~30–60 MB RAM per browser session, no Chromium process tree.
+- Image: `debian:bookworm-slim` + Caddy + the pinned Obscura release (`ARG OBSCURA_VERSION=v0.2.8`).
+- Public ports: `$PORT` (default `10000`) on Render; `7860` on Hugging Face Spaces. Obscura listens internally on `127.0.0.1:8000`.
+- Routes: `GET /health` → `200 OK` with no token; `/mcp` → proxied to Obscura, requires `Authorization: Bearer <OBSCURA_MCP_TOKEN>` (32+ characters), otherwise `401 Unauthorized`.
+- Free tiers: Render 512 MB RAM (sleeps after 15 minutes idle); Hugging Face 16 GB RAM, 2 vCPU (sleeps after 48 hours).
+- Keep-alive: `GET /health` every 14 minutes on Render, every 24 hours on Hugging Face.
+- Updates: GitHub Actions checks `h4ckf0r0day/obscura` on the 1st and 16th of every month, bumps `ARG OBSCURA_VERSION`, and commits to trigger a rebuild.
+
+## Requirements
+
+- A GitHub repository containing `Caddyfile` and `Dockerfile`.
+- A Docker host: a Render free web service, or a Hugging Face Docker Space.
+- A 32+ character secret token.
+- An MCP client that supports HTTP transport (not stdio).
+- A free cron-job.org account for keep-alive.
+
+## Why Obscura MCP?
+
+Most browser automation servers ship a full Chromium build. Obscura is a Rust binary that embeds V8: no browser download, no per-page process tree, and a footprint small enough for the cheapest instance a host will give you.
+
+- **Small enough for 512 MB.** Roughly 30–60 MB per session means Render's free 512 MB instance is comfortably enough — the whole reason this fits a free tier.
+- **Stealth is a flag.** `--stealth` applies fingerprint protection at launch. There is no extra framework, patch, or plugin to install.
+- **A real browser session.** Cookies, `localStorage`, navigation, page evaluation, and `browser_screenshot` work over MCP like any other tool call.
+- **Auth is native.** Binding to `0.0.0.0` makes `OBSCURA_MCP_TOKEN` mandatory. Requests without it get `401` before any browser work starts.
+
+Architecture:
+
+```text
+MCP client  →  Caddy (public :$PORT, or :7860 on Hugging Face)
+                ├── /health  →  200 OK, answered by Caddy, no credentials
+                └── /mcp     →  127.0.0.1:8000 Obscura, token checked
+```
+
+Obscura is not Chromium. Its rendering and fingerprint surface differ from a Chromium-based MCP server, so verify site-specific flows — especially authenticated ones — before you depend on them.
+
+## Free tier comparison
+
+| | Render | Hugging Face Spaces |
+|---|---|---|
+| Plan | Free Web Service, Docker | CPU basic, Docker Space |
+| Memory | 512 MB | 16 GB |
+| Compute | Shared | 2 vCPU |
+| Public port | `$PORT`, default `10000` | `7860` |
+| Private repository | Yes | No — Space must be public |
+| Credit card | Not required | Not required |
+| Idle sleep | After 15 minutes | After 48 hours |
+| Keep-alive | Every 14 minutes | Every 24 hours |
+| Custom domain | Free SSL | Not on the free tier |
+
+Rule of thumb: if you only navigate and evaluate pages, Render's 512 MB is plenty. If you open large pages, capture full-page screenshots, or run sessions in parallel, take the 16 GB Space.
+
+## Step 1 — Generate your secret API key
+
+When Obscura binds to a public interface (`--host 0.0.0.0`), it requires `OBSCURA_MCP_TOKEN`. Use at least 32 characters: requests without a valid `Authorization: Bearer` header are rejected with `401 Unauthorized` before any browser work happens.
+
+Generate one value, store it in the host's secret store, and use the same value in every MCP client. The token travels in a header, so it never appears in a URL.
+
+macOS, Linux, Git Bash:
+
+```bash
+openssl rand -hex 32
+```
+
+Python, any OS:
+
+```bash
+python3 -c "import secrets; print(secrets.token_urlsafe(36))"
+```
+
+Windows PowerShell:
+
+```powershell
+-join ((48..57) + (65..90) + (97..122) | Get-Random -Count 48 | ForEach-Object {[char]$_})
+```
+
+Rotating the token: change the secret in the host's dashboard, redeploy, then update the header in every client. The token is read at start-up, so the old value stops working once the container restarts.
+
+The token guards `/mcp` only. `/health` stays public so a keep-alive cron job can reach it without credentials.
+
+## Step 2 — Deploy the Docker image
+
+Both free hosts run the same container. Render injects `$PORT`; Hugging Face expects `7860`. Caddy listens on the single public port, answers `/health` itself, and reverse-proxies `/mcp` to Obscura on the internal port `8000`.
+
+The image pins its version through `ARG OBSCURA_VERSION`, so a rebuild is reproducible. The repository's Caddyfile also answers `/.well-known/*` with `404`, so OAuth discovery probes never reach Obscura.
+
+### Option A — Render (512 MB, private repository)
+
+**1. Create a private repository.** Fork the repository, or copy its `Caddyfile` and `Dockerfile` into a private GitHub repository. Render deploys from a private GitHub repository on the free instance type.
+
+**2. Understand the single-port contract.** Render exposes one public port, passed as `$PORT` and defaulting to `10000`. Caddy binds `:{$PORT:10000}`, answers `/health` with `200 OK`, and proxies everything else — `/mcp` included — to Obscura on `127.0.0.1:8000`.
+
+**3. Add the Caddyfile.** The repository's file, unchanged. One public port, two handlers.
+
+```caddyfile
+:{$PORT:10000} {
+	# Public health endpoint for cron-job.org
+	handle /health {
+		respond "OK" 200
+	}
+
+	# Absorb MCP OAuth discovery probes cleanly without hitting Obscura
+	handle /.well-known/* {
+		respond 404
+	}
+
+	# Forward all MCP traffic to Obscura
+	handle {
+		reverse_proxy 127.0.0.1:8000 {
+			transport http {
+				keepalive off
+			}
+		}
+	}
+}
+```
+
+**4. Add the Dockerfile.** Caddy and the pinned Obscura release on a Debian slim base. The `ARG` is the only line the update workflow changes.
+
+```dockerfile
+FROM debian:bookworm-slim
+
+RUN apt-get update && apt-get install -y curl ca-certificates caddy && rm -rf /var/lib/apt/lists/*
+
+# Changing OBSCURA_VERSION automatically busts Docker's layer cache on Render
+ARG OBSCURA_VERSION=v0.2.8
+RUN curl -LO https://github.com/h4ckf0r0day/obscura/releases/download/${OBSCURA_VERSION}/obscura-x86_64-linux.tar.gz \
+    && tar xzf obscura-x86_64-linux.tar.gz -C /usr/local/bin/ \
+    && rm obscura-x86_64-linux.tar.gz \
+    && chmod +x /usr/local/bin/obscura /usr/local/bin/obscura-worker
+
+COPY Caddyfile /etc/caddy/Caddyfile
+
+# Caddy binds to Render's $PORT; Obscura binds on 0.0.0.0:8000 so it enforces OBSCURA_MCP_TOKEN
+CMD sh -c "caddy start --config /etc/caddy/Caddyfile && obscura --stealth mcp --http --host 0.0.0.0 --port 8000"
+```
+
+**5. Create the web service.** In the Render dashboard: New → Web Service, connect the repository, then use these settings.
+
+| Setting | Value |
+|---|---|
+| Runtime | Docker |
+| Instance type | Free |
+| Environment variable | `OBSCURA_MCP_TOKEN` = your 32+ character token |
+| Port | `$PORT`, default `10000` |
+| Health check path | `/health` |
+
+Click Deploy and wait for the first build.
+
+**6. Optional — add a custom domain.** Point `browser.yourdomain.com` at `your-app.onrender.com` with a CNAME, then add the domain under Render Settings → Custom Domains. Render issues the certificate for free.
+
+```text
+Type   Name      Value
+CNAME  browser   your-app.onrender.com
+```
+
+The free instance has 512 MB. Obscura's ~30–60 MB leaves plenty of headroom, so the container does not need to swap during normal browsing.
+
+### Option B — Hugging Face Spaces (16 GB, 2 vCPU, port 7860)
+
+**1. Create a Docker Space.** Open huggingface.co/spaces and choose Create new Space → SDK: Docker → Blank → Hardware: CPU basic · 2 vCPU · 16 GB · FREE. Keep the generated `README.md`: its `sdk: docker` front matter is what tells Hugging Face to run the Dockerfile.
+
+**2. Keep the Space public.** Set the Space visibility to Public. If the Space is private, Hugging Face's outer proxy intercepts the `Authorization` header with its own login rules, and Obscura never sees your Bearer token. A public Space keeps `/mcp` locked behind `OBSCURA_MCP_TOKEN`, so strangers still get `401`.
+
+**3. Add the token as a secret.** Go to Settings → Variables and secrets → New secret. Name it `OBSCURA_MCP_TOKEN` and paste the value from step 1. Secrets are injected as environment variables at runtime.
+
+**4. Add the Caddyfile.** Same two handlers, listening on Hugging Face's port instead.
+
+```caddyfile
+:7860 {
+	# Public health endpoint for daily keep-alive ping (no token required)
+	handle /health {
+		respond "OK" 200
+	}
+
+	# Absorb MCP OAuth discovery probes cleanly without hitting Obscura
+	handle /.well-known/* {
+		respond 404
+	}
+
+	# Forward all MCP traffic to Obscura (enforces OBSCURA_MCP_TOKEN)
+	handle {
+		reverse_proxy 127.0.0.1:8000 {
+			transport http {
+				keepalive off
+			}
+		}
+	}
+}
+```
+
+**5. Add the Dockerfile.** The same image, with `EXPOSE 7860` so the Space knows which port to route.
+
+```dockerfile
+FROM debian:bookworm-slim
+
+RUN apt-get update && apt-get install -y curl ca-certificates caddy && rm -rf /var/lib/apt/lists/*
+
+ARG OBSCURA_VERSION=v0.2.8
+RUN curl -LO https://github.com/h4ckf0r0day/obscura/releases/download/${OBSCURA_VERSION}/obscura-x86_64-linux.tar.gz \
+    && tar xzf obscura-x86_64-linux.tar.gz -C /usr/local/bin/ \
+    && rm obscura-x86_64-linux.tar.gz \
+    && chmod +x /usr/local/bin/obscura /usr/local/bin/obscura-worker
+
+COPY Caddyfile /etc/caddy/Caddyfile
+
+EXPOSE 7860
+
+CMD sh -c "caddy start --config /etc/caddy/Caddyfile && obscura --stealth mcp --http --host 0.0.0.0 --port 8000"
+```
+
+**6. Use the Space URL.** The Space serves on a hostname derived from your account and the Space name. Hugging Face caches the Docker build; a commit to the Space triggers a rebuild.
+
+```text
+MCP endpoint   https://<username>-<space-name>.hf.space/mcp
+Health check   https://<username>-<space-name>.hf.space/health
+```
+
+A free Space sleeps after 48 hours without traffic. A daily `/health` ping keeps it inside the window, and a cold start still takes 30–60 seconds.
+
+## Step 3 — Connect your MCP client
+
+Point any MCP client that supports HTTP transport at `/mcp` and send the token as a Bearer header. There is no local binary and no browser download: the server does the browser work.
+
+| | |
+|---|---|
+| Endpoint | `https://<your-domain>/mcp` |
+| Header | `Authorization: Bearer <token>` |
+| Transport | HTTP (not stdio) |
+| Health route | `https://<your-domain>/health` |
+
+Verify the two routes with curl. Confirm the public route first, then confirm that the token route rejects anonymous requests. Anything other than `401` on the third call means the token was accepted.
+
+```bash
+# 1. Public route, no token required
+curl -i https://<your-domain>/health
+# HTTP/2 200, body: OK
+
+# 2. Token route without a token
+curl -s -o /dev/null -w "%{http_code}\n" https://<your-domain>/mcp
+# 401
+
+# 3. Token route with the token — any non-401 response means it was accepted
+curl -s -o /dev/null -w "%{http_code}\n" \
+  -H "Authorization: Bearer $OBSCURA_MCP_TOKEN" \
+  https://<your-domain>/mcp
+```
+
+Client configuration. Clients describe remote servers differently; this is the shape most accept for an HTTP server with custom headers. Field names vary, so map `type`, `url`, and `headers` to your client's own keys.
+
+```json
+{
+  "mcpServers": {
+    "obscura": {
+      "type": "http",
+      "url": "https://<your-domain>/mcp",
+      "headers": {
+        "Authorization": "Bearer <your-token>"
+      }
+    }
+  }
+}
+```
+
+**The API Key field trap.** If your client has both a generic API Key field and an Add Header option, leave API Key blank and add the header instead. Many clients turn an API Key into `X-API-Key`, which Obscura ignores, so every call returns `401`.
+
+After the handshake, the browser tools — including `browser_screenshot`, navigation, evaluation, and cookie and storage control — appear alongside your other MCP tools. If the list is empty, the client reached the server but not `/mcp`.
+
+## Step 4 — Keep it awake and up to date
+
+Free instances sleep, and a cold start can add 30–60 seconds to the first call. A public `/health` ping is all it takes to stay warm, and a scheduled workflow keeps the pinned Obscura version current.
+
+### Keep-alive cron job
+
+The health route is answered by Caddy, so the cron job needs no token and no MCP handshake — just a successful response.
+
+| Host | Idle limit | Ping | Request |
+|---|---|---|---|
+| Render | 15 minutes | Every 14 minutes | `GET /health` |
+| Hugging Face Spaces | 48 hours | Every 24 hours | `GET /health` |
+
+On cron-job.org, create a free job:
+
+```text
+URL        https://<your-domain>/health
+Method     GET
+Schedule   every 14 minutes (Render) / every 24 hours (Hugging Face)
+Expect     HTTP 200, body "OK"
+```
+
+Enable failure notifications so a sleeping or broken container tells you instead of failing silently.
+
+### Automatic bi-weekly updates
+
+The repository includes `.github/workflows/update-obscura.yml`. It reads the latest release of `h4ckf0r0day/obscura`, compares it with `ARG OBSCURA_VERSION` in the Dockerfile, bumps the argument, and commits. The push triggers a rebuild on Render and on Hugging Face Spaces.
+
+It needs `contents: write` to push; the default `GITHUB_TOKEN` is enough. Run it on demand from Actions → Auto-Update Obscura Every 15 Days → Run workflow.
+
+```yaml
+name: Auto-Update Obscura Every 15 Days
+
+on:
+    schedule:
+        # Runs every 15 days (1st and 16th of every month) at 4:30 AM IST
+        - cron: "30 4 1,16 * *"
+          timezone: "Asia/Kolkata"
+    # Allows manual trigger anytime from the GitHub Actions tab
+    workflow_dispatch:
+
+permissions:
+    contents: write
+
+jobs:
+    check-and-update:
+        runs-on: ubuntu-latest
+        steps:
+            - name: Checkout repository
+              uses: actions/checkout@v4
+
+            - name: Check latest Obscura release & update Dockerfile
+              run: |
+                  LATEST=$(curl -fsSL https://api.github.com/repos/h4ckf0r0day/obscura/releases/latest | grep '"tag_name":' | sed -E 's/.*"([^"]+)".*/\1/')
+                  CURRENT=$(grep -E '^ARG OBSCURA_VERSION=' Dockerfile | cut -d'=' -f2)
+                  echo "Current Dockerfile version: $CURRENT"
+                  echo "Latest GitHub release:      $LATEST"
+
+                  if [ -n "$LATEST" ] && [ "$LATEST" != "$CURRENT" ]; then
+                    sed -i "s/^ARG OBSCURA_VERSION=.*/ARG OBSCURA_VERSION=${LATEST}/" Dockerfile
+                    git config user.name "github-actions[bot]"
+                    git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+                    git add Dockerfile
+                    git commit -m "chore: bump Obscura to ${LATEST}"
+                    git push
+                  else
+                    echo "Already on latest version ($CURRENT). Nothing to do."
+                  fi
+```
+
+Schedules run on UTC. GitHub evaluates `schedule` in UTC. `30 4 1,16 * *` fires at 04:30 UTC — 10:00 IST. For 04:30 IST, use `0 23 1,16 * *`, which fires at 23:00 UTC on the previous day.
+
+## Troubleshooting
+
+Most failures come down to the header, the port, or the token.
+
+- **401 on every client call.** Likely cause: the token went into an API Key field and was sent as `X-API-Key`. Fix: leave API Key blank and add `Authorization: Bearer <token>` as a header.
+- **502 or a hung handshake after idle.** Likely cause: the free instance is asleep and the first request arrived during the cold start. Fix: wait 30–60 seconds and retry, then add the 14-minute health ping.
+- **`/health` is 200 but `/mcp` is 502.** Likely cause: Obscura is not listening on `127.0.0.1:8000`. Fix: check the container logs for the `CMD` line and confirm both processes started.
+- **Hugging Face rejects a valid token.** Likely cause: the Space is private, so the outer proxy handles `Authorization`. Fix: set the Space to Public and keep `/mcp` guarded by the token.
+- **The Docker build fails at curl.** Likely cause: `OBSCURA_VERSION` points at a tag that does not exist. Fix: check the release tag on the upstream repository and update the `ARG`.
+- **Connected, but no tools appear.** Likely cause: the client used stdio, or the URL is missing `/mcp`. Fix: switch to HTTP transport and use the full `/mcp` URL.
+
+## FAQ
+
+**Is this really free?**
+Yes. Render's Free web service and Hugging Face's CPU basic Space both cost nothing and need no credit card. The trade-off is a cold start after the instance sleeps.
+
+**Do I need a credit card?**
+No. Neither free tier asks for payment details.
+
+**Why is the first request slow?**
+Free instances sleep. Render spins a free web service down after 15 minutes without traffic, and Hugging Face Spaces sleep after 48 hours. The next request wakes the container, which can take 30–60 seconds.
+
+**Which host should I choose?**
+Choose Render if you want a private repository and a custom domain. Choose Hugging Face if you want 16 GB of RAM and 2 vCPUs for heavier browsing, full-page screenshots, and parallel sessions.
+
+**Why must the Hugging Face Space be public?**
+Private Spaces run behind Hugging Face's proxy, which takes over the Authorization header before Obscura can check it. A public Space still rejects every request without OBSCURA_MCP_TOKEN with 401.
+
+**How do I rotate the token?**
+Change OBSCURA_MCP_TOKEN in the host's secret store, redeploy, then update the Authorization header in every MCP client. The old token stops working as soon as the container restarts.
+
+**Does it update itself?**
+Yes. A GitHub Actions workflow checks h4ckf0r0day/obscura on the 1st and 16th of every month, bumps ARG OBSCURA_VERSION in the Dockerfile, and commits. That push triggers a rebuild on both hosts.
+
+**Can I host it somewhere else?**
+Yes. Any Docker host with a single public port, a reverse proxy that answers /health, and OBSCURA_MCP_TOKEN set can run the same image.
+
+## Project links
+
+- Documentation site: https://akshar2325.github.io/my-obscura-mcp/
+- Repository: https://github.com/Akshar2325/my-obscura-mcp
+- Caddyfile: https://github.com/Akshar2325/my-obscura-mcp/blob/main/Caddyfile
+- Dockerfile: https://github.com/Akshar2325/my-obscura-mcp/blob/main/Dockerfile
+- Update workflow: https://github.com/Akshar2325/my-obscura-mcp/blob/main/.github/workflows/update-obscura.yml
+- Upstream Obscura: https://github.com/h4ckf0r0day/obscura
+- Support and contact: https://akshar2325.github.io/my-obscura-mcp/contact.html
+- Maintainer: Akshar Bhesaniya — aksharbhesaniya@gmail.com

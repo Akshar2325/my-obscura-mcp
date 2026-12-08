@@ -1,0 +1,49 @@
+# Obscura MCP — deployment documentation
+
+> Free, self-hosted deployment guide for Obscura: a Rust + V8 headless-browser MCP server that runs with no Chromium in the image, ~30–60 MB of RAM, stealth fingerprint protection, cookie and screenshot tools, and a Bearer token it enforces itself.
+
+Written for developers and AI agents deploying the server on Render or Hugging Face Spaces. Every step uses a free tier and needs no credit card. Total setup time is about ten minutes.
+
+- Site: https://akshar2325.github.io/my-obscura-mcp/
+- Repository (Dockerfile, Caddyfile, update workflow): https://github.com/Akshar2325/my-obscura-mcp
+- Upstream project: https://github.com/h4ckf0r0day/obscura
+- Maintainer: Akshar Bhesaniya — https://github.com/Akshar2325 · aksharbhesaniya@gmail.com
+- Last updated: 2026-12-08
+
+## Key facts
+
+- Pinned release: Obscura v0.2.8 (`ARG OBSCURA_VERSION`), on `debian:bookworm-slim` with Caddy.
+- Public ports: `$PORT` (default `10000`) on Render; `7860` on Hugging Face Spaces. Obscura listens internally on `127.0.0.1:8000`.
+- Routes: `GET /health` returns `200 OK` with no token; `/mcp` is proxied to Obscura and requires `Authorization: Bearer <OBSCURA_MCP_TOKEN>` (at least 32 characters), otherwise `401 Unauthorized`.
+- Free tiers: Render 512 MB RAM, sleeps after 15 minutes idle; Hugging Face 16 GB RAM and 2 vCPU, sleeps after 48 hours.
+- Keep-alive: ping `/health` every 14 minutes on Render, every 24 hours on Hugging Face.
+- Updates: GitHub Actions checks `h4ckf0r0day/obscura` on the 1st and 16th of each month, bumps `ARG OBSCURA_VERSION`, and commits to trigger a rebuild.
+- Hugging Face Spaces must be public: the platform proxy intercepts the `Authorization` header on private Spaces.
+
+## Documentation
+
+- [Deployment guide](https://akshar2325.github.io/my-obscura-mcp/): the complete setup, with tabs for Render and Hugging Face and copyable Caddyfile, Dockerfile and workflow.
+- [Support and contact](https://akshar2325.github.io/my-obscura-mcp/contact.html): bug reports, feature requests, and the maintainer.
+- [Full guide as one Markdown file](https://akshar2325.github.io/my-obscura-mcp/llms-full.txt): the entire technical documentation in a single fetch, with every command and file.
+
+## Guide sections
+
+- [Why Obscura MCP](https://akshar2325.github.io/my-obscura-mcp/#why): zero-Chromium architecture, memory footprint, stealth mode, native auth.
+- [Free tier comparison](https://akshar2325.github.io/my-obscura-mcp/#compare): Render (512 MB, private repo, custom domain) versus Hugging Face Spaces (16 GB, 2 vCPU, public Space).
+- [Step 1 — Generate the API key](https://akshar2325.github.io/my-obscura-mcp/#step-1): `OBSCURA_MCP_TOKEN` generation on macOS/Linux, Python, and Windows PowerShell.
+- [Step 2 — Deploy the Docker image](https://akshar2325.github.io/my-obscura-mcp/#step-2): Render and Hugging Face walkthroughs, Caddyfile, Dockerfile, single-port contract, custom domain.
+- [Step 3 — Connect your MCP client](https://akshar2325.github.io/my-obscura-mcp/#step-3): endpoint, Bearer header, curl verification, client JSON, the API Key field trap.
+- [Step 4 — Keep alive and update](https://akshar2325.github.io/my-obscura-mcp/#step-4): cron-job.org intervals and the bi-weekly GitHub Actions workflow.
+- [Troubleshooting](https://akshar2325.github.io/my-obscura-mcp/#troubleshooting): 401s, cold starts, 502s, private Spaces, broken version tags, empty tool lists.
+- [FAQ](https://akshar2325.github.io/my-obscura-mcp/#faq): cost, credit cards, cold starts, host choice, token rotation, updates.
+
+## Source files
+
+- [Caddyfile](https://github.com/Akshar2325/my-obscura-mcp/blob/main/Caddyfile): public `/health`, `.well-known` probe handler, reverse proxy to `127.0.0.1:8000`.
+- [Dockerfile](https://github.com/Akshar2325/my-obscura-mcp/blob/main/Dockerfile): Caddy plus the pinned Obscura release.
+- [Update workflow](https://github.com/Akshar2325/my-obscura-mcp/blob/main/.github/workflows/update-obscura.yml): scheduled version bump.
+
+## Optional
+
+- [Design reference](https://github.com/Akshar2325/my-obscura-mcp/blob/main/DESIGN.md): the token system behind this documentation site.
+- [Maintainer résumé](https://akshar2325.github.io/my-obscura-mcp/public/resume.pdf): PDF.

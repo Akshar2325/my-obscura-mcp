@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+
+# No crawl-delay: two static pages, served by GitHub Pages.
+Sitemap: https://akshar2325.github.io/my-obscura-mcp/sitemap.xml
