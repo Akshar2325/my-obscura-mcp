@@ -1,0 +1,15 @@
+# Website assets stay out of the Obscura container image.
+# The image only needs the Dockerfile and Caddyfile, so a rebuild stays fast.
+*.html
+*.css
+*.js
+public/
+sitemap.xml
+robots.txt
+llms.txt
+llms-full.txt
+.nojekyll
+DESIGN.md
+README.md
+.git/
+.github/
