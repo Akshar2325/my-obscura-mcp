@@ -1,0 +1,1527 @@
+<!DOCTYPE html>
+<html lang="en" class="no-js">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#000000">
+
+  <title>Obscura MCP: Free Self-Hosted Browser MCP Deploy Guide</title>
+  <meta name="description" content="Deploy Obscura, a zero-Chromium Rust and V8 headless browser MCP server, free on Render or Hugging Face Spaces with Bearer token auth and a keep-alive cron.">
+  <meta name="robots" content="index, follow, max-image-preview:large">
+  <meta name="author" content="Akshar Bhesaniya">
+  <link rel="canonical" href="https://akshar2325.github.io/my-obscura-mcp/">
+  <link rel="alternate" type="text/markdown" href="./llms-full.txt" title="Full documentation in Markdown">
+
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="Obscura MCP Docs">
+  <meta property="og:title" content="Self-Host Obscura Browser MCP for Free">
+  <meta property="og:description" content="A Rust + V8 headless browser MCP server on a free tier: zero Chromium, ~30–60 MB RAM, stealth mode, cookies, screenshots, Bearer token auth.">
+  <meta property="og:url" content="https://akshar2325.github.io/my-obscura-mcp/">
+  <meta property="og:image" content="https://akshar2325.github.io/my-obscura-mcp/public/og-image.png">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Obscura MCP: self-host a browser MCP for free.">
+  <meta property="og:locale" content="en_US">
+  <meta property="article:published_time" content="2026-12-08">
+  <meta property="article:modified_time" content="2026-12-08">
+  <meta property="article:section" content="Deployment">
+  <meta property="article:author" content="Akshar Bhesaniya">
+
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Self-Host Obscura Browser MCP for Free">
+  <meta name="twitter:description" content="Deploy a zero-Chromium Rust + V8 browser MCP server on Render or Hugging Face Spaces, lock it with a Bearer token, keep it awake with /health.">
+  <meta name="twitter:image" content="https://akshar2325.github.io/my-obscura-mcp/public/og-image.png">
+  <meta name="twitter:image:alt" content="Obscura MCP: self-host a browser MCP for free.">
+
+  <link rel="icon" href="./public/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./public/apple-touch-icon.png">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+  <link rel="stylesheet" href="style.css">
+
+  <script>
+    (function () {
+      var d = document.documentElement;
+      d.classList.remove('no-js');
+      d.classList.add('js');
+      var stored = null;
+      try { stored = localStorage.getItem('obscura-theme'); } catch (e) {}
+      var dark = stored ? stored === 'dark' : !window.matchMedia('(prefers-color-scheme: light)').matches;
+      d.setAttribute('data-theme', dark ? 'dark' : 'light');
+      var meta = document.querySelector('meta[name="theme-color"]');
+      if (meta) meta.setAttribute('content', dark ? '#000000' : '#ffffff');
+      if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) d.classList.add('anim');
+      window.setTimeout(function () {
+        if (!window.__obscuraReady) d.classList.remove('anim');
+      }, 2500);
+    })();
+  </script>
+  <noscript><style>.anim [data-reveal]{opacity:1;transform:none}</style></noscript>
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "TechArticle",
+    "headline": "Self-Host Obscura Browser MCP for Free",
+    "description": "Deploy Obscura, a zero-Chromium Rust and V8 headless browser MCP server, free on Render or Hugging Face Spaces with Bearer token auth and a keep-alive cron.",
+    "image": "https://akshar2325.github.io/my-obscura-mcp/public/og-image.png",
+    "datePublished": "2026-12-08",
+    "dateModified": "2026-12-08",
+    "inLanguage": "en",
+    "proficiencyLevel": "Intermediate",
+    "dependencies": "Docker, Caddy, Obscura v0.2.8, an MCP client with HTTP transport",
+    "author": {
+      "@type": "Person",
+      "name": "Akshar Bhesaniya",
+      "url": "https://github.com/Akshar2325"
+    },
+    "publisher": {
+      "@type": "Person",
+      "name": "Akshar Bhesaniya"
+    },
+    "mainEntityOfPage": {
+      "@type": "WebPage",
+      "@id": "https://akshar2325.github.io/my-obscura-mcp/"
+    },
+    "about": {
+      "@type": "SoftwareApplication",
+      "name": "Obscura",
+      "applicationCategory": "DeveloperApplication",
+      "operatingSystem": "Linux",
+      "url": "https://github.com/h4ckf0r0day/obscura"
+    }
+  }
+  </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "HowTo",
+    "name": "Deploy Obscura Browser MCP for free",
+    "description": "Generate a secret token, run the Obscura Docker image behind Caddy on Render or Hugging Face Spaces, connect an MCP client, and keep the free instance awake.",
+    "totalTime": "PT10M",
+    "estimatedCost": { "@type": "MonetaryAmount", "currency": "USD", "value": "0" },
+    "supply": [
+      { "@type": "HowToSupply", "name": "A GitHub repository containing Caddyfile and Dockerfile" },
+      { "@type": "HowToSupply", "name": "A 32+ character Bearer token" }
+    ],
+    "tool": [
+      { "@type": "HowToTool", "name": "Render free web service or a Hugging Face Docker Space" },
+      { "@type": "HowToTool", "name": "An MCP client that supports HTTP transport" },
+      { "@type": "HowToTool", "name": "A free cron-job.org account" }
+    ],
+    "step": [
+      {
+        "@type": "HowToStep",
+        "name": "Generate a secret API key",
+        "text": "Create a value of at least 32 characters for OBSCURA_MCP_TOKEN. Obscura requires it whenever it binds to a public interface and rejects requests without it with 401 Unauthorized.",
+        "url": "https://akshar2325.github.io/my-obscura-mcp/#step-1"
+      },
+      {
+        "@type": "HowToStep",
+        "name": "Deploy the Docker image",
+        "text": "Run the repository's Dockerfile with its Caddyfile on Render (port $PORT, default 10000) or Hugging Face Spaces (port 7860). Caddy answers /health and proxies /mcp to Obscura on 127.0.0.1:8000.",
+        "url": "https://akshar2325.github.io/my-obscura-mcp/#step-2"
+      },
+      {
+        "@type": "HowToStep",
+        "name": "Connect your MCP client",
+        "text": "Add the endpoint https://your-domain/mcp with the header Authorization: Bearer <token>, using HTTP transport rather than stdio.",
+        "url": "https://akshar2325.github.io/my-obscura-mcp/#step-3"
+      },
+      {
+        "@type": "HowToStep",
+        "name": "Keep it awake and up to date",
+        "text": "Ping https://your-domain/health every 14 minutes on Render or every 24 hours on Hugging Face Spaces, and let the included GitHub Actions workflow bump OBSCURA_VERSION on the 1st and 16th of each month.",
+        "url": "https://akshar2325.github.io/my-obscura-mcp/#step-4"
+      }
+    ]
+  }
+  </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "Is this really free?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Yes. Render's Free web service and Hugging Face's CPU basic Space both cost nothing and need no credit card. The trade-off is a cold start after the instance sleeps."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Do I need a credit card?",
+        "acceptedAnswer": { "@type": "Answer", "text": "No. Neither free tier asks for payment details." }
+      },
+      {
+        "@type": "Question",
+        "name": "Why is the first request slow?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Free instances sleep. Render spins a free web service down after 15 minutes without traffic, and Hugging Face Spaces sleep after 48 hours. The next request wakes the container, which can take 30–60 seconds."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Which host should I choose?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Choose Render if you want a private repository and a custom domain. Choose Hugging Face if you want 16 GB of RAM and 2 vCPUs for heavier browsing, full-page screenshots, and parallel sessions."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Why must the Hugging Face Space be public?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Private Spaces run behind Hugging Face's proxy, which takes over the Authorization header before Obscura can check it. A public Space still rejects every request without OBSCURA_MCP_TOKEN with 401."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "How do I rotate the token?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Change OBSCURA_MCP_TOKEN in the host's secret store, redeploy, then update the Authorization header in every MCP client. The old token stops working as soon as the container restarts."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Does it update itself?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Yes. A GitHub Actions workflow checks h4ckf0r0day/obscura on the 1st and 16th of every month, bumps ARG OBSCURA_VERSION in the Dockerfile, and commits. That push triggers a rebuild on both hosts."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Can I host it somewhere else?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Yes. Any Docker host with a single public port, a reverse proxy that answers /health, and OBSCURA_MCP_TOKEN set can run the same image."
+        }
+      }
+    ]
+  }
+  </script>
+</head>
+<body>
+  <a class="skip" href="#content">Skip to documentation</a>
+
+  <svg class="sprite" aria-hidden="true" focusable="false" width="0" height="0">
+    <symbol id="i-mark" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round">
+        <path d="M12 3a9 9 0 0 1 7.8 4.5"/>
+        <path d="M21 12a9 9 0 0 1-4.5 7.8"/>
+        <path d="M12 21a9 9 0 0 1-7.8-4.5"/>
+        <path d="M3 12a9 9 0 0 1 4.5-7.8"/>
+      </g>
+      <circle cx="12" cy="12" r="2.4" fill="currentColor"/>
+    </symbol>
+    <symbol id="i-github" viewBox="0 0 16 16">
+      <path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/>
+    </symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="4"/>
+        <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4"/>
+      </g>
+    </symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24">
+      <path fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/>
+    </symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24">
+      <path fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" d="M4 7h16M4 12h16M4 17h16"/>
+    </symbol>
+    <symbol id="i-x" viewBox="0 0 24 24">
+      <path fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/>
+    </symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="8" y="8" width="13" height="13" rx="2.5"/>
+        <path d="M16 5.5V4.5A2.5 2.5 0 0 0 13.5 2H5.5A2.5 2.5 0 0 0 3 4.5v8A2.5 2.5 0 0 0 5.5 15h1"/>
+      </g>
+    </symbol>
+    <symbol id="i-check" viewBox="0 0 24 24">
+      <path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" d="M20 6L9 17l-5-5"/>
+    </symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>
+      </g>
+    </symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 3l7 3v6c0 4.4-3 7.6-7 9-4-1.4-7-4.6-7-9V6l7-3Z"/><path d="M9.3 12.2l1.9 1.9 3.7-3.9"/>
+      </g>
+    </symbol>
+    <symbol id="i-card" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19"/>
+      </g>
+    </symbol>
+    <symbol id="i-terminal" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="2.5" y="4" width="19" height="16" rx="2.5"/><path d="M7 9.5l3 2.5-3 2.5M13 15h4"/>
+      </g>
+    </symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 3l9 5-9 5-9-5 9-5Z"/><path d="M3 13l9 5 9-5"/>
+      </g>
+    </symbol>
+    <symbol id="i-browser" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="2.5" y="4" width="19" height="16" rx="2.5"/><path d="M2.5 9h19"/>
+        <path d="M6 6.5h.01M9 6.5h.01"/>
+      </g>
+    </symbol>
+    <symbol id="i-cpu" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="6" y="6" width="12" height="12" rx="2"/><rect x="9.5" y="9.5" width="5" height="5" rx="1"/>
+        <path d="M9 2.5v3.5M15 2.5v3.5M9 18v3.5M15 18v3.5M2.5 9H6M2.5 15H6M18 9h3.5M18 15h3.5"/>
+      </g>
+    </symbol>
+    <symbol id="i-box" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 2.6l8.5 4.7v9.4L12 21.4 3.5 16.7V7.3L12 2.6Z"/><path d="M3.5 7.3L12 12l8.5-4.7M12 12v9.4"/>
+      </g>
+    </symbol>
+    <symbol id="i-server" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3" y="3.5" width="18" height="7" rx="2"/><rect x="3" y="13.5" width="18" height="7" rx="2"/>
+        <path d="M7 7h.01M7 17h.01"/>
+      </g>
+    </symbol>
+    <symbol id="i-bolt" viewBox="0 0 24 24">
+      <path fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" d="M13 2.5L4 14h7l-1 7.5L20 10h-7l0-7.5Z"/>
+    </symbol>
+    <symbol id="i-key" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="8" cy="15.5" r="4.5"/><path d="M11.2 12.3L20 3.5M17.5 6l2.5 2.5M14.5 9l2.5 2.5"/>
+      </g>
+    </symbol>
+    <symbol id="i-link" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M10 14l4-4"/>
+        <path d="M8.5 11.5l-1.3 1.3a4 4 0 0 0 5.6 5.7l1.4-1.4"/>
+        <path d="M15.5 12.5l1.3-1.3a4 4 0 0 0-5.6-5.7L9.8 6.9"/>
+      </g>
+    </symbol>
+    <symbol id="i-ext" viewBox="0 0 24 24">
+      <path fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" d="M7 17L17 7M9 7h8v8"/>
+    </symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24">
+      <path fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" d="M4 12h15M13 6l6 6-6 6"/>
+    </symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24">
+      <path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" d="M12 5v14M5 12h14"/>
+    </symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 3.6L2.6 20h18.8L12 3.6Z"/><path d="M12 9.5v4.2M12 17h.01"/>
+      </g>
+    </symbol>
+    <symbol id="i-info" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.8h.01"/>
+      </g>
+    </symbol>
+    <symbol id="i-check-circle" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="9"/><path d="M8 12.4l2.6 2.6L16 9.6"/>
+      </g>
+    </symbol>
+    <symbol id="i-x-circle" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/>
+      </g>
+    </symbol>
+    <symbol id="i-mail" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M3 6.5l9 6.5 9-6.5"/>
+      </g>
+    </symbol>
+    <symbol id="i-bug" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M8.5 8.5a3.5 3.5 0 0 1 7 0v5a3.5 3.5 0 0 1-7 0v-5Z"/>
+        <path d="M4 11h3M17 11h3M5.5 17.5l3-2M18.5 17.5l-3-2M6.5 5.5l2.5 2M17.5 5.5L15 7.5M12 15v5"/>
+      </g>
+    </symbol>
+    <symbol id="i-book" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v18H6.5A2.5 2.5 0 0 0 4 22.5V4.5Z"/>
+        <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
+      </g>
+    </symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M20.5 11a8.5 8.5 0 0 0-15-4.5M4 4.5v4h4"/>
+        <path d="M3.5 13a8.5 8.5 0 0 0 15 4.5M20 19.5v-4h-4"/>
+      </g>
+    </symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="9"/><path d="M3 12h18"/>
+        <path d="M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9S9.6 5.5 12 3Z"/>
+      </g>
+    </symbol>
+    <symbol id="i-download" viewBox="0 0 24 24">
+      <path fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" d="M12 3v12M7 10.5l5 5 5-5M4 20.5h16"/>
+    </symbol>
+    <symbol id="i-file" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M14 2.5H6.5A2.5 2.5 0 0 0 4 5v14a2.5 2.5 0 0 0 2.5 2.5h11A2.5 2.5 0 0 0 20 19V8.5L14 2.5Z"/>
+        <path d="M14 2.5V8.5h5.5"/>
+      </g>
+    </symbol>
+    <symbol id="i-code" viewBox="0 0 24 24">
+      <path fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" d="M8 8l-4.5 4L8 16M16 8l4.5 4L16 16"/>
+    </symbol>
+    <symbol id="i-anchor" viewBox="0 0 24 24">
+      <path fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" d="M10 13a3.5 3.5 0 0 0 5 0l3-3a3.5 3.5 0 0 0-5-5l-1.2 1.2M14 11a3.5 3.5 0 0 0-5 0l-3 3a3.5 3.5 0 0 0 5 5l1.2-1.2"/>
+    </symbol>
+  </svg>
+
+  <header class="site-header">
+    <div class="wrap header__inner">
+      <a class="brand" href="./index.html">
+        <span class="brand__mark"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-mark"/></svg></span>
+        <span>Obscura</span>
+        <span class="brand__chip">MCP</span>
+      </a>
+
+      <nav class="nav" aria-label="Primary">
+        <a href="./index.html" aria-current="page">Documentation</a>
+        <a href="#step-2">Deploy</a>
+        <a href="#step-3">Connect</a>
+        <a href="./contact.html">Support</a>
+      </nav>
+
+      <div class="header__actions">
+        <button class="iconbtn menu-btn" type="button" aria-label="Open navigation" aria-controls="sidebar" aria-expanded="false" data-drawer-toggle>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-menu"/></svg>
+        </button>
+        <button class="iconbtn theme-toggle" type="button" aria-label="Switch to light theme" data-theme-toggle>
+          <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-sun"/></svg>
+          <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-moon"/></svg>
+        </button>
+        <a class="iconbtn iconbtn--gh" href="https://github.com/Akshar2325/my-obscura-mcp" rel="noopener noreferrer" aria-label="Obscura deployment repository on GitHub">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><use href="#i-github"/></svg>
+        </a>
+        <a class="btn btn--sm btn--deploy" href="#step-2">Deploy free</a>
+      </div>
+    </div>
+    <div class="progress" aria-hidden="true" data-progress></div>
+  </header>
+
+  <div class="scrim" aria-hidden="true" data-scrim></div>
+
+  <main id="main">
+    <section class="hero" id="overview" data-spy aria-labelledby="hero-title">
+      <div class="wrap hero__inner">
+        <div class="hero__copy">
+          <p class="kicker">
+            <span class="kicker__dot" aria-hidden="true"></span>
+            Technical guide
+            <span class="kicker__extra">
+              <span class="kicker__sep" aria-hidden="true">/</span>
+              Docker
+            </span>
+            <span class="kicker__date">
+              <span class="kicker__sep" aria-hidden="true">/</span>
+              Updated 8 Dec 2026
+            </span>
+          </p>
+          <h1 id="hero-title">Self-Host Obscura Browser MCP for Free</h1>
+          <p class="hero__lede">
+            A Rust + V8 headless browser over MCP with no Chromium in the image, roughly
+            30–60&nbsp;MB of RAM, built-in <code>--stealth</code> fingerprint protection, cookie and
+            screenshot tools, and a Bearer token that Obscura enforces itself. Caddy holds the
+            single public port, <code>/health</code> keeps the free instance warm, and GitHub Actions
+            bumps the pinned release every 15 days.
+          </p>
+          <div class="hero__actions">
+            <a class="btn" href="#step-2" data-open-tab="render">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-server"/></svg>
+              Deploy on Render
+            </a>
+            <a class="btn btn--outline" href="#step-2" data-open-tab="hf">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-box"/></svg>
+              Deploy on Hugging Face Spaces
+            </a>
+            <a class="btn btn--ghost" href="https://github.com/Akshar2325/my-obscura-mcp" rel="noopener noreferrer">
+              View GitHub Repo
+              <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-ext"/></svg>
+            </a>
+          </div>
+          <p class="hero__meta">
+            <span><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-clock"/></svg> About 10 minutes</span>
+            <span><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-card"/></svg> No credit card</span>
+            <span><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-shield"/></svg> 401 without a token</span>
+          </p>
+        </div>
+
+        <div class="hero__panel">
+          <figure class="term" aria-labelledby="term-cap">
+            <div class="term__bar">
+              <span class="term__dots" aria-hidden="true"><i></i><i></i><i></i></span>
+              <span class="term__name">verify.sh</span>
+              <span class="term__tag">HTTPS</span>
+            </div>
+            <div class="term__body">
+              <div class="term__line"><span class="term__prompt" aria-hidden="true">$</span>curl -s https://browser.example.com/health</div>
+              <div class="term__line term__ok">OK</div>
+              <div class="term__line"><span class="term__prompt" aria-hidden="true">$</span>curl -s -o /dev/null -w '%{http_code}' \</div>
+              <div class="term__line term__cont">  https://browser.example.com/mcp</div>
+              <div class="term__line term__warn">401</div>
+            </div>
+            <figcaption id="term-cap">
+              The health route answers without a token. Every MCP request without a valid
+              Bearer token gets <code>401</code>.
+            </figcaption>
+          </figure>
+        </div>
+      </div>
+
+      <div class="wrap">
+        <div class="stats" aria-label="At a glance">
+          <div class="stat" data-reveal style="--i:0">
+            <p class="stat__k">~30–60 <small>MB</small></p>
+            <p class="stat__v">RAM per browser session, no Chromium process tree.</p>
+          </div>
+          <div class="stat" data-reveal style="--i:1">
+            <p class="stat__k">0</p>
+            <p class="stat__v">Chromium binaries downloaded or bundled.</p>
+          </div>
+          <div class="stat" data-reveal style="--i:2">
+            <p class="stat__k">512 <small>MB → 16 GB</small></p>
+            <p class="stat__v">Free instance sizes on Render and Hugging Face.</p>
+          </div>
+          <div class="stat" data-reveal style="--i:3">
+            <p class="stat__k">15 <small>days</small></p>
+            <p class="stat__v">Automatic version check by GitHub Actions.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="wrap docs">
+      <nav class="sb" id="sidebar" aria-label="Documentation">
+        <div class="sb__head">
+          <a class="brand" href="./index.html">
+            <span class="brand__mark"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-mark"/></svg></span>
+            <span>Obscura</span>
+          </a>
+          <button class="iconbtn" type="button" aria-label="Close navigation" data-drawer-close>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-x"/></svg>
+          </button>
+        </div>
+
+        <div class="sb__group">
+          <p class="sb__label">Start here</p>
+          <a class="sb__link" href="#overview" data-nav="overview" aria-current="true">Overview</a>
+          <a class="sb__link" href="#why" data-nav="why">Why Obscura MCP</a>
+          <a class="sb__link" href="#compare" data-nav="compare">Free tier comparison</a>
+        </div>
+
+        <div class="sb__group">
+          <p class="sb__label">Deployment</p>
+          <a class="sb__link sb__link--sub" href="#step-1" data-nav="step-1">Generate an API key</a>
+          <a class="sb__link sb__link--sub" href="#step-2" data-nav="step-2">Deploy the image</a>
+          <a class="sb__link sb__link--sub" href="#step-3" data-nav="step-3">Connect a client</a>
+          <a class="sb__link sb__link--sub" href="#step-4" data-nav="step-4">Keep it awake</a>
+        </div>
+
+        <div class="sb__group">
+          <p class="sb__label">Operations</p>
+          <a class="sb__link" href="#troubleshooting" data-nav="troubleshooting">Troubleshooting</a>
+          <a class="sb__link" href="#faq" data-nav="faq">FAQ</a>
+        </div>
+
+        <div class="sb__group">
+          <p class="sb__label">Project</p>
+          <a class="sb__link" href="./contact.html">Support &amp; contact</a>
+          <a class="sb__link" href="https://github.com/Akshar2325/my-obscura-mcp" rel="noopener noreferrer">
+            GitHub repository
+            <svg class="ext" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-ext"/></svg>
+          </a>
+          <a class="sb__link" href="https://github.com/h4ckf0r0day/obscura" rel="noopener noreferrer">
+            Upstream Obscura
+            <svg class="ext" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-ext"/></svg>
+          </a>
+        </div>
+      </nav>
+
+      <div class="content" id="content" tabindex="-1">
+        <article>
+          <p class="lead">
+            This guide deploys the repository in this project as a private browser MCP endpoint:
+            a Rust + V8 browser server behind Caddy, protected by a Bearer token, running on a
+            free host, and kept awake by a public health route.
+          </p>
+          <p>
+            You need a GitHub repository, a Docker host, and an MCP client that speaks HTTP.
+            Nothing is installed locally, and no browser binary is downloaded.
+          </p>
+
+          <section class="doc-section" id="why" data-spy aria-labelledby="why-title">
+            <h2 id="why-title">
+              Why Obscura MCP?
+              <a class="anchor" href="#why" aria-label="Link to the Why Obscura MCP section"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-anchor"/></svg></a>
+            </h2>
+            <p>
+              Most browser automation servers ship a full Chromium build. Obscura is a Rust
+              binary that embeds V8: no browser download, no per-page process tree, and a
+              footprint small enough for the cheapest instance a host will give you.
+            </p>
+
+            <div class="grid grid--2" role="list">
+              <div class="card" role="listitem" data-reveal style="--i:0">
+                <span class="card__icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-cpu"/></svg></span>
+                <h3>Small enough for 512 MB</h3>
+                <p>Roughly 30–60 MB per session means Render's free 512 MB instance is comfortably enough — the whole reason this setup fits a free tier.</p>
+              </div>
+              <div class="card" role="listitem" data-reveal style="--i:1">
+                <span class="card__icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-shield"/></svg></span>
+                <h3>Stealth is a flag</h3>
+                <p><code>--stealth</code> applies fingerprint protection at launch. There is no extra framework, patch, or plugin to install.</p>
+              </div>
+              <div class="card" role="listitem" data-reveal style="--i:2">
+                <span class="card__icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-browser"/></svg></span>
+                <h3>A real browser session</h3>
+                <p>Cookies, <code>localStorage</code>, navigation, page evaluation, and <code>browser_screenshot</code> all work over MCP like any other tool call.</p>
+              </div>
+              <div class="card" role="listitem" data-reveal style="--i:3">
+                <span class="card__icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-key"/></svg></span>
+                <h3>Auth is native</h3>
+                <p>Binding to <code>0.0.0.0</code> makes <code>OBSCURA_MCP_TOKEN</code> mandatory. Requests without it get <code>401</code> before any browser work starts.</p>
+              </div>
+            </div>
+
+            <figure class="arch" data-reveal>
+              <div class="arch__scroll arch__wide">
+                <svg viewBox="0 0 720 240" role="img" aria-labelledby="arch-t arch-d">
+                  <title id="arch-t">Request flow through Caddy to Obscura</title>
+                  <desc id="arch-d">An MCP client calls the public port. Caddy answers /health with 200 OK and reverse-proxies /mcp to Obscura on 127.0.0.1:8000, where the Bearer token is checked.</desc>
+                  <rect class="dg-box" x="1" y="96" width="146" height="72" rx="14"/>
+                  <text class="dg-t" x="18" y="127">MCP client</text>
+                  <text class="dg-s" x="18" y="148">HTTP + Bearer</text>
+
+                  <path class="dg-line" d="M147 132H208" marker-end="url(#arw)"/>
+
+                  <rect class="dg-box dg-box-brand" x="212" y="76" width="188" height="112" rx="14"/>
+                  <text class="dg-name" x="232" y="108">Caddy</text>
+                  <text class="dg-s" x="232" y="129">public :$PORT</text>
+                  <text class="dg-s" x="232" y="147">or :7860 on HF</text>
+                  <text class="dg-s" x="232" y="169">one open port</text>
+
+                  <path class="dg-line" d="M400 106H472" marker-end="url(#arw)"/>
+                  <text class="dg-l" x="410" y="98">/health</text>
+                  <rect class="dg-pill" x="476" y="82" width="122" height="34" rx="17"/>
+                  <text class="dg-l" x="537" y="104" text-anchor="middle">200 OK</text>
+
+                  <path class="dg-line dg-line-brand" d="M400 160H472" marker-end="url(#arwb)"/>
+                  <text class="dg-l" x="410" y="152">/mcp</text>
+                  <rect class="dg-box" x="476" y="132" width="230" height="72" rx="14"/>
+                  <text class="dg-t" x="494" y="163">Obscura :8000</text>
+                  <text class="dg-s" x="494" y="184">token check, then V8</text>
+
+                  <defs>
+                    <marker id="arw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                      <path d="M0 0L10 5L0 10z" fill="currentColor" style="color: var(--hairline-strong)"/>
+                    </marker>
+                    <marker id="arwb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                      <path d="M0 0L10 5L0 10z" fill="#494fdf"/>
+                    </marker>
+                  </defs>
+                </svg>
+              </div>
+
+              <div class="arch__narrow">
+                <ol class="flow">
+                  <li>
+                    <p class="flow__t">MCP client</p>
+                    <p class="flow__s">HTTP + Bearer header</p>
+                  </li>
+                  <li>
+                    <p class="flow__t">Caddy</p>
+                    <p class="flow__s">public :$PORT or :7860</p>
+                  </li>
+                  <li class="flow__split">
+                    <p><code>/health</code><span>200 OK, no token</span></p>
+                    <p><code>/mcp</code><span>Obscura :8000, token checked</span></p>
+                  </li>
+                </ol>
+              </div>
+
+              <figcaption>
+                One public port, two routes. <code>/health</code> is answered by Caddy and needs
+                no credentials; everything else is proxied to Obscura, which enforces the token.
+              </figcaption>
+            </figure>
+
+            <div class="callout callout--note">
+              <span class="callout__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#i-info"/></svg></span>
+              <div>
+                <p>
+                  Obscura is not Chromium. Its rendering and fingerprint surface differ from a
+                  Chromium-based MCP server, so verify site-specific flows — especially
+                  authenticated ones — before you depend on them.
+                </p>
+              </div>
+            </div>
+          </section>
+
+          <section class="doc-section" id="compare" data-spy aria-labelledby="compare-title">
+            <h2 id="compare-title">
+              Free tier comparison
+              <a class="anchor" href="#compare" aria-label="Link to the free tier comparison section"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-anchor"/></svg></a>
+            </h2>
+            <p>
+              Both hosts run exactly the same container. Pick by what you need: a private
+              repository and a custom domain on Render, or the most headroom on Hugging Face.
+            </p>
+
+            <div class="compare">
+              <div class="plan" data-reveal style="--i:0">
+                <div class="plan__head">
+                  <div>
+                    <p class="plan__name">Render</p>
+                    <p class="plan__sub">Free Web Service · Docker</p>
+                  </div>
+                  <span class="plan__tag">512 MB</span>
+                </div>
+                <dl class="specs">
+                  <div><dt>Public port</dt><dd>$PORT, default 10000</dd></div>
+                  <div><dt>Memory</dt><dd>512 MB</dd></div>
+                  <div><dt>Private repo</dt><dd>Yes</dd></div>
+                  <div><dt>Credit card</dt><dd>Not required</dd></div>
+                  <div><dt>Idle sleep</dt><dd>After 15 minutes</dd></div>
+                  <div><dt>Keep-alive</dt><dd>Every 14 minutes</dd></div>
+                  <div><dt>Custom domain</dt><dd>Free SSL</dd></div>
+                </dl>
+                <p class="plan__foot">Best for a private deployment with a domain that looks like a real service.</p>
+              </div>
+
+              <div class="plan plan--featured" data-reveal style="--i:1">
+                <div class="plan__head">
+                  <div>
+                    <p class="plan__name">Hugging Face Spaces</p>
+                    <p class="plan__sub">CPU basic · Docker Space</p>
+                  </div>
+                  <span class="plan__tag">16 GB</span>
+                </div>
+                <dl class="specs">
+                  <div><dt>Public port</dt><dd>7860</dd></div>
+                  <div><dt>Memory</dt><dd>16 GB</dd></div>
+                  <div><dt>Compute</dt><dd>2 vCPU</dd></div>
+                  <div><dt>Credit card</dt><dd>Not required</dd></div>
+                  <div><dt>Idle sleep</dt><dd>After 48 hours</dd></div>
+                  <div><dt>Keep-alive</dt><dd>Every 24 hours</dd></div>
+                  <div><dt>Visibility</dt><dd>Public Space required</dd></div>
+                </dl>
+                <p class="plan__foot">Best for full-page screenshots, heavy pages, and parallel sessions.</p>
+              </div>
+            </div>
+
+            <div class="callout callout--tip">
+              <span class="callout__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#i-bolt"/></svg></span>
+              <div>
+                <span class="callout__title">Rule of thumb</span>
+                <p>
+                  If you only navigate and evaluate pages, Render's 512 MB is plenty. If you
+                  open large pages, capture full-page screenshots, or run sessions in parallel,
+                  take the 16 GB Space.
+                </p>
+              </div>
+            </div>
+          </section>
+
+          <section class="doc-section" id="step-1" data-spy aria-labelledby="step-1-title">
+            <h2 id="step-1-title">
+              Step 1 — Generate your secret API key
+              <a class="anchor" href="#step-1" aria-label="Link to Step 1"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-anchor"/></svg></a>
+            </h2>
+            <p>
+              When Obscura binds to a public interface (<code>--host 0.0.0.0</code>), it requires
+              <code>OBSCURA_MCP_TOKEN</code>. Use at least <strong>32 characters</strong>: requests
+              without a valid <code>Authorization: Bearer</code> header are rejected with
+              <code>401 Unauthorized</code> before any browser work happens.
+            </p>
+            <p>
+              Generate one value, store it in your host's secret store, and use the same value in
+              every MCP client. The token travels in a header, so it never appears in a URL.
+            </p>
+
+            <div class="gen-grid">
+              <div class="code" data-code>
+                <div class="code__head">
+                  <span class="code__file">macOS · Linux · Git Bash</span>
+                  <button class="code__copy" type="button" data-copy aria-label="Copy the OpenSSL token generator">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-copy"/></svg>
+                    <span data-copy-label>Copy</span>
+                  </button>
+                </div>
+                <pre><code>openssl rand -hex 32</code></pre>
+              </div>
+
+              <div class="code" data-code>
+                <div class="code__head">
+                  <span class="code__file">Python · any OS</span>
+                  <button class="code__copy" type="button" data-copy aria-label="Copy the Python token generator">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-copy"/></svg>
+                    <span data-copy-label>Copy</span>
+                  </button>
+                </div>
+                <pre><code>python3 -c "import secrets; print(secrets.token_urlsafe(36))"</code></pre>
+              </div>
+
+              <div class="code" data-code>
+                <div class="code__head">
+                  <span class="code__file">Windows PowerShell</span>
+                  <button class="code__copy" type="button" data-copy aria-label="Copy the PowerShell token generator">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-copy"/></svg>
+                    <span data-copy-label>Copy</span>
+                  </button>
+                </div>
+                <pre><code>-join ((48..57) + (65..90) + (97..122) | Get-Random -Count 48 | ForEach-Object {[char]$_})</code></pre>
+              </div>
+            </div>
+
+            <div class="callout callout--tip">
+              <span class="callout__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#i-refresh"/></svg></span>
+              <div>
+                <span class="callout__title">Rotating the token</span>
+                <p>
+                  Change the secret in the host's dashboard, redeploy, then update the header in
+                  every client. The token is read at start-up, so the old value stops working
+                  once the container restarts.
+                </p>
+              </div>
+            </div>
+
+            <div class="callout callout--note">
+              <span class="callout__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#i-info"/></svg></span>
+              <div>
+                <p>
+                  The token guards <code>/mcp</code> only. <code>/health</code> stays public so
+                  a keep-alive cron job can reach it without credentials.
+                </p>
+              </div>
+            </div>
+          </section>
+
+          <section class="doc-section" id="step-2" data-spy aria-labelledby="step-2-title">
+            <h2 id="step-2-title">
+              Step 2 — Deploy the Docker image
+              <a class="anchor" href="#step-2" aria-label="Link to Step 2"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-anchor"/></svg></a>
+            </h2>
+            <p>
+              Both free hosts run the same container. Render injects <code>$PORT</code>; Hugging
+              Face expects <code>7860</code>. Caddy listens on the single public port, answers
+              <code>/health</code> itself, and reverse-proxies <code>/mcp</code> to Obscura on the
+              internal port <code>8000</code>.
+            </p>
+            <p>
+              The image pins its version through <code>ARG OBSCURA_VERSION</code>, so a rebuild is
+              reproducible. The repository's Caddyfile also answers <code>/.well-known/*</code>
+              with <code>404</code>, so OAuth discovery probes never reach Obscura.
+            </p>
+
+            <div class="tabs" data-tabs>
+              <div class="tablist" role="tablist" aria-label="Choose a deployment target">
+                <button class="tab" type="button" role="tab" id="tab-render" aria-controls="panel-render" aria-selected="true" data-tab="render">
+                  <span class="tab__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-server"/></svg></span>
+                  <span>
+                    <strong>Render</strong>
+                    <small>512 MB · private repo · $PORT</small>
+                  </span>
+                </button>
+                <button class="tab" type="button" role="tab" id="tab-hf" aria-controls="panel-hf" aria-selected="false" tabindex="-1" data-tab="hf">
+                  <span class="tab__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-box"/></svg></span>
+                  <span>
+                    <strong>Hugging Face Spaces</strong>
+                    <small>16 GB · 2 vCPU · port 7860</small>
+                  </span>
+                </button>
+              </div>
+
+              <section class="tabpanel" id="panel-render" role="tabpanel" aria-labelledby="tab-render" tabindex="0">
+                <ol class="steps">
+                  <li>
+                    <h3>Create a private repository</h3>
+                    <p>
+                      Fork this repository, or copy its <code>Caddyfile</code> and
+                      <code>Dockerfile</code> into a private repository. Render deploys from a
+                      private GitHub repository on the free instance type.
+                    </p>
+                  </li>
+                  <li>
+                    <h3>Understand the single-port contract</h3>
+                    <p>
+                      Render exposes one public port, passed as <code>$PORT</code> and defaulting
+                      to <code>10000</code>. Caddy binds <code>:{$PORT:10000}</code>, answers
+                      <code>/health</code> with <code>200 OK</code>, and proxies everything else
+                      — <code>/mcp</code> included — to Obscura on <code>127.0.0.1:8000</code>.
+                    </p>
+                  </li>
+                  <li>
+                    <h3>Add the Caddyfile</h3>
+                    <p>The repository's file, unchanged. One public port, two handlers.</p>
+                    <div class="code" data-code>
+                      <div class="code__head">
+                        <span class="code__file">Caddyfile</span>
+                        <button class="code__copy" type="button" data-copy aria-label="Copy the Render Caddyfile">
+                          <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-copy"/></svg>
+                          <span data-copy-label>Copy</span>
+                        </button>
+                      </div>
+                      <pre><code>:{$PORT:10000} {
+	# Public health endpoint for cron-job.org
+	handle /health {
+		respond "OK" 200
+	}
+
+	# Absorb MCP OAuth discovery probes cleanly without hitting Obscura
+	handle /.well-known/* {
+		respond 404
+	}
+
+	# Forward all MCP traffic to Obscura
+	handle {
+		reverse_proxy 127.0.0.1:8000 {
+			transport http {
+				keepalive off
+			}
+		}
+	}
+}</code></pre>
+                    </div>
+                  </li>
+                  <li>
+                    <h3>Add the Dockerfile</h3>
+                    <p>
+                      Caddy and the pinned Obscura release on a Debian slim base. The
+                      <code>ARG</code> is the only line the update workflow changes.
+                    </p>
+                    <div class="code" data-code>
+                      <div class="code__head">
+                        <span class="code__file">Dockerfile</span>
+                        <button class="code__copy" type="button" data-copy aria-label="Copy the Render Dockerfile">
+                          <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-copy"/></svg>
+                          <span data-copy-label>Copy</span>
+                        </button>
+                      </div>
+                      <pre><code>FROM debian:bookworm-slim
+
+RUN apt-get update &amp;&amp; apt-get install -y curl ca-certificates caddy &amp;&amp; rm -rf /var/lib/apt/lists/*
+
+# Changing OBSCURA_VERSION automatically busts Docker's layer cache on Render
+ARG OBSCURA_VERSION=v0.2.8
+RUN curl -LO https://github.com/h4ckf0r0day/obscura/releases/download/${OBSCURA_VERSION}/obscura-x86_64-linux.tar.gz \
+    &amp;&amp; tar xzf obscura-x86_64-linux.tar.gz -C /usr/local/bin/ \
+    &amp;&amp; rm obscura-x86_64-linux.tar.gz \
+    &amp;&amp; chmod +x /usr/local/bin/obscura /usr/local/bin/obscura-worker
+
+COPY Caddyfile /etc/caddy/Caddyfile
+
+# Caddy binds to Render's $PORT; Obscura binds on 0.0.0.0:8000 so it enforces OBSCURA_MCP_TOKEN
+CMD sh -c "caddy start --config /etc/caddy/Caddyfile &amp;&amp; obscura --stealth mcp --http --host 0.0.0.0 --port 8000"</code></pre>
+                    </div>
+                  </li>
+                  <li>
+                    <h3>Create the web service</h3>
+                    <p>
+                      In the Render dashboard: <strong>New → Web Service</strong>, connect the
+                      repository, then use these settings.
+                    </p>
+                    <div class="table-wrap">
+                      <table>
+                        <caption class="vh">Render web service settings</caption>
+                        <tbody>
+                          <tr><th scope="row">Runtime</th><td>Docker</td></tr>
+                          <tr><th scope="row">Instance type</th><td>Free</td></tr>
+                          <tr><th scope="row">Environment variable</th><td><code>OBSCURA_MCP_TOKEN</code> = your 32+ character token</td></tr>
+                          <tr><th scope="row">Port</th><td><code>$PORT</code>, default <code>10000</code></td></tr>
+                          <tr><th scope="row">Health check path</th><td><code>/health</code></td></tr>
+                        </tbody>
+                      </table>
+                    </div>
+                    <p>Click <strong>Deploy</strong> and wait for the first build.</p>
+                  </li>
+                  <li>
+                    <h3>Optional — add a custom domain</h3>
+                    <p>
+                      Point <code>browser.yourdomain.com</code> at
+                      <code>your-app.onrender.com</code> with a CNAME, then add the domain
+                      under Render <strong>Settings → Custom Domains</strong>. Render issues the
+                      certificate for free.
+                    </p>
+                    <div class="code" data-code>
+                      <div class="code__head">
+                        <span class="code__file">dns-record.txt</span>
+                        <button class="code__copy" type="button" data-copy aria-label="Copy the DNS record example">
+                          <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-copy"/></svg>
+                          <span data-copy-label>Copy</span>
+                        </button>
+                      </div>
+                      <pre><code>Type   Name      Value
+CNAME  browser   your-app.onrender.com</code></pre>
+                    </div>
+                  </li>
+                </ol>
+
+                <div class="callout callout--note">
+                  <span class="callout__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#i-info"/></svg></span>
+                  <div>
+                    <p>
+                      The free instance has 512 MB. Obscura's ~30–60 MB leaves plenty of headroom,
+                      so the container does not need to swap during normal browsing.
+                    </p>
+                  </div>
+                </div>
+              </section>
+
+              <section class="tabpanel" id="panel-hf" role="tabpanel" aria-labelledby="tab-hf" tabindex="0" hidden>
+                <ol class="steps">
+                  <li>
+                    <h3>Create a Docker Space</h3>
+                    <p>
+                      Open <a href="https://huggingface.co/spaces" rel="noopener noreferrer">huggingface.co/spaces</a>
+                      and choose <strong>Create new Space</strong> → SDK: <strong>Docker</strong> →
+                      <strong>Blank</strong> → Hardware:
+                      <strong>CPU basic · 2 vCPU · 16 GB · FREE</strong>.
+                    </p>
+                    <p>
+                      Keep the generated <code>README.md</code>: its <code>sdk: docker</code>
+                      front matter is what tells Hugging Face to run the Dockerfile.
+                    </p>
+                  </li>
+                  <li>
+                    <h3>Keep the Space public</h3>
+                    <div class="callout callout--warn">
+                      <span class="callout__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#i-alert"/></svg></span>
+                      <div>
+                        <span class="callout__title">Public Space, private endpoint</span>
+                        <p>
+                          Set the Space visibility to <strong>Public</strong>. If the Space is
+                          private, Hugging Face's outer proxy intercepts the
+                          <code>Authorization</code> header with its own login rules, and Obscura
+                          never sees your Bearer token. A public Space keeps
+                          <code>/mcp</code> locked behind <code>OBSCURA_MCP_TOKEN</code>, so
+                          strangers still get <code>401</code>.
+                        </p>
+                      </div>
+                    </div>
+                  </li>
+                  <li>
+                    <h3>Add the token as a secret</h3>
+                    <p>
+                      Go to <strong>Settings → Variables and secrets → New secret</strong>.
+                      Name it <code>OBSCURA_MCP_TOKEN</code> and paste the value from step 1.
+                      Secrets are injected as environment variables at runtime.
+                    </p>
+                  </li>
+                  <li>
+                    <h3>Add the Caddyfile</h3>
+                    <p>Same two handlers, listening on Hugging Face's port instead.</p>
+                    <div class="code" data-code>
+                      <div class="code__head">
+                        <span class="code__file">Caddyfile</span>
+                        <button class="code__copy" type="button" data-copy aria-label="Copy the Hugging Face Caddyfile">
+                          <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-copy"/></svg>
+                          <span data-copy-label>Copy</span>
+                        </button>
+                      </div>
+                      <pre><code>:7860 {
+	# Public health endpoint for daily keep-alive ping (no token required)
+	handle /health {
+		respond "OK" 200
+	}
+
+	# Absorb MCP OAuth discovery probes cleanly without hitting Obscura
+	handle /.well-known/* {
+		respond 404
+	}
+
+	# Forward all MCP traffic to Obscura (enforces OBSCURA_MCP_TOKEN)
+	handle {
+		reverse_proxy 127.0.0.1:8000 {
+			transport http {
+				keepalive off
+			}
+		}
+	}
+}</code></pre>
+                    </div>
+                  </li>
+                  <li>
+                    <h3>Add the Dockerfile</h3>
+                    <p>
+                      The same image, with <code>EXPOSE 7860</code> so the Space knows which
+                      port to route.
+                    </p>
+                    <div class="code" data-code>
+                      <div class="code__head">
+                        <span class="code__file">Dockerfile</span>
+                        <button class="code__copy" type="button" data-copy aria-label="Copy the Hugging Face Dockerfile">
+                          <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-copy"/></svg>
+                          <span data-copy-label>Copy</span>
+                        </button>
+                      </div>
+                      <pre><code>FROM debian:bookworm-slim
+
+RUN apt-get update &amp;&amp; apt-get install -y curl ca-certificates caddy &amp;&amp; rm -rf /var/lib/apt/lists/*
+
+ARG OBSCURA_VERSION=v0.2.8
+RUN curl -LO https://github.com/h4ckf0r0day/obscura/releases/download/${OBSCURA_VERSION}/obscura-x86_64-linux.tar.gz \
+    &amp;&amp; tar xzf obscura-x86_64-linux.tar.gz -C /usr/local/bin/ \
+    &amp;&amp; rm obscura-x86_64-linux.tar.gz \
+    &amp;&amp; chmod +x /usr/local/bin/obscura /usr/local/bin/obscura-worker
+
+COPY Caddyfile /etc/caddy/Caddyfile
+
+EXPOSE 7860
+
+CMD sh -c "caddy start --config /etc/caddy/Caddyfile &amp;&amp; obscura --stealth mcp --http --host 0.0.0.0 --port 8000"</code></pre>
+                    </div>
+                  </li>
+                  <li>
+                    <h3>Use the Space URL</h3>
+                    <p>
+                      The Space serves on a hostname derived from your account and the Space
+                      name. Hugging Face caches the Docker build; a commit to the Space triggers
+                      a rebuild.
+                    </p>
+                    <div class="code" data-code>
+                      <div class="code__head">
+                        <span class="code__file">endpoints.txt</span>
+                        <button class="code__copy" type="button" data-copy aria-label="Copy the Hugging Face endpoint format">
+                          <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-copy"/></svg>
+                          <span data-copy-label>Copy</span>
+                        </button>
+                      </div>
+                      <pre><code>MCP endpoint   https://&lt;username&gt;-&lt;space-name&gt;.hf.space/mcp
+Health check   https://&lt;username&gt;-&lt;space-name&gt;.hf.space/health</code></pre>
+                    </div>
+                  </li>
+                </ol>
+
+                <div class="callout callout--note">
+                  <span class="callout__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#i-info"/></svg></span>
+                  <div>
+                    <p>
+                      A free Space sleeps after 48 hours without traffic. A daily
+                      <code>/health</code> ping keeps it inside the window, and a cold start
+                      still takes 30–60 seconds.
+                    </p>
+                  </div>
+                </div>
+              </section>
+            </div>
+          </section>
+
+          <section class="doc-section" id="step-3" data-spy aria-labelledby="step-3-title">
+            <h2 id="step-3-title">
+              Step 3 — Connect your MCP client
+              <a class="anchor" href="#step-3" aria-label="Link to Step 3"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-anchor"/></svg></a>
+            </h2>
+            <p>
+              Point any MCP client that supports HTTP transport at <code>/mcp</code> and send the
+              token as a Bearer header. There is no local binary and no browser download: the
+              server does the browser work.
+            </p>
+
+            <div class="table-wrap">
+              <table>
+                <caption class="vh">Connection details</caption>
+                <tbody>
+                  <tr><th scope="row">Endpoint</th><td><code>https://&lt;your-domain&gt;/mcp</code></td></tr>
+                  <tr><th scope="row">Header</th><td><code>Authorization: Bearer &lt;token&gt;</code></td></tr>
+                  <tr><th scope="row">Transport</th><td>HTTP (not stdio)</td></tr>
+                  <tr><th scope="row">Health route</th><td><code>https://&lt;your-domain&gt;/health</code></td></tr>
+                </tbody>
+              </table>
+            </div>
+
+            <h3>Verify the two routes with curl</h3>
+            <p>
+              Confirm the public route first, then confirm that the token route rejects
+              anonymous requests. Anything other than <code>401</code> on the third call means
+              the token was accepted.
+            </p>
+            <div class="code" data-code>
+              <div class="code__head">
+                <span class="code__file">verify.sh</span>
+                <button class="code__copy" type="button" data-copy aria-label="Copy the curl verification commands">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-copy"/></svg>
+                  <span data-copy-label>Copy</span>
+                </button>
+              </div>
+              <pre><code># 1. Public route, no token required
+curl -i https://&lt;your-domain&gt;/health
+# HTTP/2 200, body: OK
+
+# 2. Token route without a token
+curl -s -o /dev/null -w "%{http_code}\n" https://&lt;your-domain&gt;/mcp
+# 401
+
+# 3. Token route with the token — any non-401 response means it was accepted
+curl -s -o /dev/null -w "%{http_code}\n" \
+  -H "Authorization: Bearer $OBSCURA_MCP_TOKEN" \
+  https://&lt;your-domain&gt;/mcp</code></pre>
+            </div>
+
+            <h3>Client configuration</h3>
+            <p>
+              Clients describe remote servers differently; this is the shape most accept for an
+              HTTP server with custom headers. Field names vary, so map <code>type</code>,
+              <code>url</code>, and <code>headers</code> to your client's own keys.
+            </p>
+            <div class="code" data-code>
+              <div class="code__head">
+                <span class="code__file">mcp.json</span>
+                <button class="code__copy" type="button" data-copy aria-label="Copy the MCP client configuration example">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-copy"/></svg>
+                  <span data-copy-label>Copy</span>
+                </button>
+              </div>
+              <pre><code>{
+  "mcpServers": {
+    "obscura": {
+      "type": "http",
+      "url": "https://&lt;your-domain&gt;/mcp",
+      "headers": {
+        "Authorization": "Bearer &lt;your-token&gt;"
+      }
+    }
+  }
+}</code></pre>
+            </div>
+
+            <div class="callout callout--danger">
+              <span class="callout__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#i-alert"/></svg></span>
+              <div>
+                <span class="callout__title">The API Key field trap</span>
+                <p>
+                  If your client has both a generic <strong>API Key</strong> field and an
+                  <strong>Add Header</strong> option, leave <strong>API Key blank</strong> and add
+                  the header instead. Many clients turn an API Key into <code>X-API-Key</code>,
+                  which Obscura ignores, so every call returns <code>401</code>.
+                </p>
+              </div>
+            </div>
+
+            <div class="callout callout--note">
+              <span class="callout__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#i-info"/></svg></span>
+              <div>
+                <p>
+                  After the handshake, the browser tools — including
+                  <code>browser_screenshot</code>, navigation, evaluation, and cookie and storage
+                  control — appear alongside your other MCP tools. If the list is empty, the
+                  client reached the server but not <code>/mcp</code>.
+                </p>
+              </div>
+            </div>
+          </section>
+
+          <section class="doc-section" id="step-4" data-spy aria-labelledby="step-4-title">
+            <h2 id="step-4-title">
+              Step 4 — Keep it awake and up to date
+              <a class="anchor" href="#step-4" aria-label="Link to Step 4"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-anchor"/></svg></a>
+            </h2>
+            <p>
+              Free instances sleep, and a cold start can add 30–60 seconds to the first call. A
+              public <code>/health</code> ping is all it takes to stay warm, and a scheduled
+              workflow keeps the pinned Obscura version current.
+            </p>
+
+            <h3>Keep-alive cron job</h3>
+            <p>
+              The health route is answered by Caddy, so the cron job needs no token and no MCP
+              handshake — just a successful response.
+            </p>
+            <div class="table-wrap">
+              <table>
+                <caption class="vh">Keep-alive intervals</caption>
+                <thead>
+                  <tr><th scope="col">Host</th><th scope="col">Idle limit</th><th scope="col">Ping</th><th scope="col">Request</th></tr>
+                </thead>
+                <tbody>
+                  <tr><td>Render</td><td>15 minutes</td><td>Every 14 minutes</td><td><code>GET /health</code></td></tr>
+                  <tr><td>Hugging Face Spaces</td><td>48 hours</td><td>Every 24 hours</td><td><code>GET /health</code></td></tr>
+                </tbody>
+              </table>
+            </div>
+
+            <p>
+              On <a href="https://cron-job.org" rel="noopener noreferrer">cron-job.org</a>, create
+              a free job:
+            </p>
+            <div class="code" data-code>
+              <div class="code__head">
+                <span class="code__file">cron-job.org settings</span>
+                <button class="code__copy" type="button" data-copy aria-label="Copy the cron job settings">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-copy"/></svg>
+                  <span data-copy-label>Copy</span>
+                </button>
+              </div>
+              <pre><code>URL        https://&lt;your-domain&gt;/health
+Method     GET
+Schedule   every 14 minutes (Render) / every 24 hours (Hugging Face)
+Expect     HTTP 200, body "OK"</code></pre>
+            </div>
+            <p>
+              Enable failure notifications so a sleeping or broken container tells you instead of
+              failing silently.
+            </p>
+
+            <h3>Automatic bi-weekly updates</h3>
+            <p>
+              The repository includes <code>.github/workflows/update-obscura.yml</code>. It reads
+              the latest release of <code>h4ckf0r0day/obscura</code>, compares it with
+              <code>ARG OBSCURA_VERSION</code> in the Dockerfile, bumps the argument, and commits.
+              The push triggers a rebuild on Render and on Hugging Face Spaces.
+            </p>
+            <p>
+              It needs <code>contents: write</code> to push; the default
+              <code>GITHUB_TOKEN</code> is enough. Run it on demand from <strong>Actions →
+              Auto-Update Obscura Every 15 Days → Run workflow</strong>.
+            </p>
+            <div class="code" data-code>
+              <div class="code__head">
+                <span class="code__file">.github/workflows/update-obscura.yml</span>
+                <button class="code__copy" type="button" data-copy aria-label="Copy the GitHub Actions update workflow">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-copy"/></svg>
+                  <span data-copy-label>Copy</span>
+                </button>
+              </div>
+              <pre><code>name: Auto-Update Obscura Every 15 Days
+
+on:
+    schedule:
+        # Runs every 15 days (1st and 16th of every month) at 4:30 AM IST
+        - cron: "30 4 1,16 * *"
+          timezone: "Asia/Kolkata"
+    # Allows manual trigger anytime from the GitHub Actions tab
+    workflow_dispatch:
+
+permissions:
+    contents: write
+
+jobs:
+    check-and-update:
+        runs-on: ubuntu-latest
+        steps:
+            - name: Checkout repository
+              uses: actions/checkout@v4
+
+            - name: Check latest Obscura release &amp; update Dockerfile
+              run: |
+                  LATEST=$(curl -fsSL https://api.github.com/repos/h4ckf0r0day/obscura/releases/latest | grep '"tag_name":' | sed -E 's/.*"([^"]+)".*/\1/')
+                  CURRENT=$(grep -E '^ARG OBSCURA_VERSION=' Dockerfile | cut -d'=' -f2)
+                  echo "Current Dockerfile version: $CURRENT"
+                  echo "Latest GitHub release:      $LATEST"
+
+                  if [ -n "$LATEST" ] &amp;&amp; [ "$LATEST" != "$CURRENT" ]; then
+                    sed -i "s/^ARG OBSCURA_VERSION=.*/ARG OBSCURA_VERSION=${LATEST}/" Dockerfile
+                    git config user.name "github-actions[bot]"
+                    git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+                    git add Dockerfile
+                    git commit -m "chore: bump Obscura to ${LATEST}"
+                    git push
+                  else
+                    echo "Already on latest version ($CURRENT). Nothing to do."
+                  fi</code></pre>
+            </div>
+
+            <div class="callout callout--warn">
+              <span class="callout__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#i-clock"/></svg></span>
+              <div>
+                <span class="callout__title">Schedules run on UTC</span>
+                <p>
+                  GitHub evaluates <code>schedule</code> in UTC. <code>30 4 1,16 * *</code> fires
+                  at 04:30 UTC — 10:00 IST. For 04:30 IST, use <code>0 23 1,16 * *</code>, which
+                  fires at 23:00 UTC on the previous day.
+                </p>
+              </div>
+            </div>
+          </section>
+
+          <section class="doc-section" id="troubleshooting" data-spy aria-labelledby="troubleshooting-title">
+            <h2 id="troubleshooting-title">
+              Troubleshooting
+              <a class="anchor" href="#troubleshooting" aria-label="Link to troubleshooting"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-anchor"/></svg></a>
+            </h2>
+            <p>
+              Most failures come down to the header, the port, or the token. These are the six
+              cases worth checking first.
+            </p>
+
+            <div class="faults">
+              <div class="fault">
+                <h3><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-key"/></svg> 401 on every client call</h3>
+                <p><strong>Likely cause:</strong> the token went into an API Key field and was sent as <code>X-API-Key</code>. <strong>Fix:</strong> leave API Key blank and add <code>Authorization: Bearer &lt;token&gt;</code> as a header.</p>
+              </div>
+              <div class="fault">
+                <h3><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-clock"/></svg> 502 or a hung handshake after idle</h3>
+                <p><strong>Likely cause:</strong> the free instance is asleep and the first request arrived during the cold start. <strong>Fix:</strong> wait 30–60 seconds and retry, then add the 14-minute health ping.</p>
+              </div>
+              <div class="fault">
+                <h3><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-server"/></svg> /health is 200 but /mcp is 502</h3>
+                <p><strong>Likely cause:</strong> Obscura is not listening on <code>127.0.0.1:8000</code>. <strong>Fix:</strong> check the container logs for the <code>CMD</code> line and confirm both processes started.</p>
+              </div>
+              <div class="fault">
+                <h3><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-box"/></svg> Hugging Face rejects a valid token</h3>
+                <p><strong>Likely cause:</strong> the Space is private, so the outer proxy handles <code>Authorization</code>. <strong>Fix:</strong> set the Space to Public and keep <code>/mcp</code> guarded by the token.</p>
+              </div>
+              <div class="fault">
+                <h3><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-refresh"/></svg> The Docker build fails at curl</h3>
+                <p><strong>Likely cause:</strong> <code>OBSCURA_VERSION</code> points at a tag that does not exist. <strong>Fix:</strong> check the release tag on the upstream repository and update the <code>ARG</code>.</p>
+              </div>
+              <div class="fault">
+                <h3><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-link"/></svg> Connected, but no tools appear</h3>
+                <p><strong>Likely cause:</strong> the client used stdio, or the URL is missing <code>/mcp</code>. <strong>Fix:</strong> switch to HTTP transport and use the full <code>/mcp</code> URL.</p>
+              </div>
+            </div>
+          </section>
+
+          <section class="doc-section" id="faq" data-spy aria-labelledby="faq-title">
+            <h2 id="faq-title">
+              FAQ
+              <a class="anchor" href="#faq" aria-label="Link to the FAQ"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-anchor"/></svg></a>
+            </h2>
+
+            <div class="faq">
+              <details open>
+                <summary>Is this really free?<span class="plus" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#i-plus"/></svg></span></summary>
+                <p>Yes. Render's Free web service and Hugging Face's CPU basic Space both cost nothing and need no credit card. The trade-off is a cold start after the instance sleeps.</p>
+              </details>
+              <details>
+                <summary>Do I need a credit card?<span class="plus" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#i-plus"/></svg></span></summary>
+                <p>No. Neither free tier asks for payment details.</p>
+              </details>
+              <details>
+                <summary>Why is the first request slow?<span class="plus" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#i-plus"/></svg></span></summary>
+                <p>Free instances sleep. Render spins a free web service down after 15 minutes without traffic, and Hugging Face Spaces sleep after 48 hours. The next request wakes the container, which can take 30–60 seconds.</p>
+              </details>
+              <details>
+                <summary>Which host should I choose?<span class="plus" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#i-plus"/></svg></span></summary>
+                <p>Choose Render if you want a private repository and a custom domain. Choose Hugging Face if you want 16 GB of RAM and 2 vCPUs for heavier browsing, full-page screenshots, and parallel sessions.</p>
+              </details>
+              <details>
+                <summary>Why must the Hugging Face Space be public?<span class="plus" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#i-plus"/></svg></span></summary>
+                <p>Private Spaces run behind Hugging Face's proxy, which takes over the Authorization header before Obscura can check it. A public Space still rejects every request without OBSCURA_MCP_TOKEN with 401.</p>
+              </details>
+              <details>
+                <summary>How do I rotate the token?<span class="plus" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#i-plus"/></svg></span></summary>
+                <p>Change OBSCURA_MCP_TOKEN in the host's secret store, redeploy, then update the Authorization header in every MCP client. The old token stops working as soon as the container restarts.</p>
+              </details>
+              <details>
+                <summary>Does it update itself?<span class="plus" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#i-plus"/></svg></span></summary>
+                <p>Yes. A GitHub Actions workflow checks h4ckf0r0day/obscura on the 1st and 16th of every month, bumps ARG OBSCURA_VERSION in the Dockerfile, and commits. That push triggers a rebuild on both hosts.</p>
+              </details>
+              <details>
+                <summary>Can I host it somewhere else?<span class="plus" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#i-plus"/></svg></span></summary>
+                <p>Yes. Any Docker host with a single public port, a reverse proxy that answers /health, and OBSCURA_MCP_TOKEN set can run the same image.</p>
+              </details>
+            </div>
+
+            <div class="cta-card">
+              <p class="cta-card__k">Everything above, in one repository</p>
+              <p class="cta-card__t">Clone it, add one secret, deploy. Ten minutes, no card.</p>
+              <div class="cta-card__actions">
+                <a class="btn" href="#step-1">Start with step 1</a>
+                <a class="btn btn--outline" href="https://github.com/Akshar2325/my-obscura-mcp" rel="noopener noreferrer">
+                  <svg viewBox="0 0 16 16" aria-hidden="true"><use href="#i-github"/></svg>
+                  View repository
+                </a>
+              </div>
+            </div>
+          </section>
+        </article>
+      </div>
+
+      <nav class="toc" aria-label="On this page">
+        <p class="toc__title">On this page</p>
+        <a class="toc__link" href="#why" data-toc="why">Why Obscura MCP</a>
+        <a class="toc__link" href="#compare" data-toc="compare">Free tier comparison</a>
+        <a class="toc__link" href="#step-1" data-toc="step-1">Step 1 · API key</a>
+        <a class="toc__link" href="#step-2" data-toc="step-2">Step 2 · Deploy</a>
+        <a class="toc__link" href="#step-3" data-toc="step-3">Step 3 · Connect</a>
+        <a class="toc__link" href="#step-4" data-toc="step-4">Step 4 · Keep alive</a>
+        <a class="toc__link" href="#troubleshooting" data-toc="troubleshooting">Troubleshooting</a>
+        <a class="toc__link" href="#faq" data-toc="faq">FAQ</a>
+      </nav>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap">
+      <div class="footer__grid">
+        <div class="footer__brand">
+          <a class="brand" href="./index.html">
+            <span class="brand__mark"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-mark"/></svg></span>
+            <span>Obscura</span>
+            <span class="brand__chip">MCP</span>
+          </a>
+          <p class="footer__copy">
+            Deployment documentation for a self-hosted, zero-Chromium browser MCP server on free
+            infrastructure. No token, no tools.
+          </p>
+        </div>
+
+        <div>
+          <p class="footer__title">Documentation</p>
+          <div class="footer__list">
+            <a href="#why">Why Obscura MCP</a>
+            <a href="#compare">Free tier comparison</a>
+            <a href="#step-2">Deploy the image</a>
+            <a href="#step-3">Connect a client</a>
+            <a href="#troubleshooting">Troubleshooting</a>
+          </div>
+        </div>
+
+        <div>
+          <p class="footer__title">Project</p>
+          <div class="footer__list">
+            <a href="https://github.com/Akshar2325/my-obscura-mcp" rel="noopener noreferrer">GitHub repository <svg class="ext" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-ext"/></svg></a>
+            <a href="https://github.com/Akshar2325/my-obscura-mcp/blob/main/Dockerfile" rel="noopener noreferrer">Dockerfile <svg class="ext" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-ext"/></svg></a>
+            <a href="https://github.com/Akshar2325/my-obscura-mcp/blob/main/Caddyfile" rel="noopener noreferrer">Caddyfile <svg class="ext" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-ext"/></svg></a>
+            <a href="https://github.com/h4ckf0r0day/obscura" rel="noopener noreferrer">Upstream Obscura <svg class="ext" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-ext"/></svg></a>
+          </div>
+        </div>
+
+        <div>
+          <p class="footer__title">Support</p>
+          <div class="footer__list">
+            <a href="./contact.html">Contact &amp; support</a>
+            <a href="https://github.com/Akshar2325/my-obscura-mcp/issues" rel="noopener noreferrer">GitHub Issues <svg class="ext" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-ext"/></svg></a>
+            <a href="https://render.com/docs" rel="noopener noreferrer">Render docs <svg class="ext" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-ext"/></svg></a>
+            <a href="https://huggingface.co/docs/hub/spaces" rel="noopener noreferrer">Spaces docs <svg class="ext" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-ext"/></svg></a>
+          </div>
+        </div>
+      </div>
+
+      <div class="footer__bottom">
+        <p>© 2026 Akshar Bhesaniya. Documentation under MIT.</p>
+        <p>
+          Obscura is maintained by <a href="https://github.com/h4ckf0r0day" rel="noopener noreferrer">h4ckf0r0day</a>.
+          Design reference: <a href="https://github.com/Akshar2325/my-obscura-mcp/blob/main/DESIGN.md" rel="noopener noreferrer">DESIGN.md</a>.
+        </p>
+      </div>
+    </div>
+  </footer>
+
+  <!-- GSAP is vendored locally (standard no-charge licence): no third-party requests. -->
+  <script src="./public/vendor/gsap.min.js" defer></script>
+  <script src="script.js" defer></script>
+</body>
+</html>
