@@ -1,0 +1,11 @@
+:{$PORT:10000} {
+	# Public health endpoint for cron-job.org / UptimeRobot (no token needed)
+	handle /health {
+		respond "OK" 200
+	}
+
+	# All other routes (including /mcp) go to Obscura (protected by OBSCURA_MCP_TOKEN)
+	handle {
+		reverse_proxy 127.0.0.1:8000
+	}
+}
