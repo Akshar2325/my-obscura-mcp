@@ -2,6 +2,8 @@
 
 Self-hosted [Obscura](https://github.com/h4ckf0r0day/obscura) headless browser MCP server with built-in stealth mode, Bearer token authentication, a public `/health` endpoint for keep-alive pings, and automated bi-weekly updates.
 
+**Documentation:** https://obscura-agent-browser.aksharbhesaniya.com
+
 ## Repository Files
 
 - **`Dockerfile`** — Installs Caddy and the pinned Obscura Linux binary (`ARG OBSCURA_VERSION`).

@@ -1,6 +1,6 @@
 # Self-Host Obscura Browser MCP for Free
 
-> Full text mirror of https://akshar2325.github.io/my-obscura-mcp/ — last updated 2026-12-08. Written for developers and AI agents; every command and file below is complete.
+> Full text mirror of https://obscura-agent-browser.aksharbhesaniya.com/ — last updated 2026-12-08. Written for developers and AI agents; every command and file below is complete.
 
 Deploy Obscura, a Rust + V8 headless-browser MCP server, on a free host behind Caddy, protected by a Bearer token, and kept awake by a public health route. No Chromium, no local install, about ten minutes.
 
@@ -384,11 +384,11 @@ Yes. Any Docker host with a single public port, a reverse proxy that answers /he
 
 ## Project links
 
-- Documentation site: https://akshar2325.github.io/my-obscura-mcp/
+- Documentation site: https://obscura-agent-browser.aksharbhesaniya.com/
 - Repository: https://github.com/Akshar2325/my-obscura-mcp
 - Caddyfile: https://github.com/Akshar2325/my-obscura-mcp/blob/main/Caddyfile
 - Dockerfile: https://github.com/Akshar2325/my-obscura-mcp/blob/main/Dockerfile
 - Update workflow: https://github.com/Akshar2325/my-obscura-mcp/blob/main/.github/workflows/update-obscura.yml
 - Upstream Obscura: https://github.com/h4ckf0r0day/obscura
-- Support and contact: https://akshar2325.github.io/my-obscura-mcp/contact.html
+- Support and contact: https://obscura-agent-browser.aksharbhesaniya.com/contact.html
 - Maintainer: Akshar Bhesaniya — aksharbhesaniya@gmail.com

@@ -4,7 +4,7 @@
 
 Written for developers and AI agents deploying the server on Render or Hugging Face Spaces. Every step uses a free tier and needs no credit card. Total setup time is about ten minutes.
 
-- Site: https://akshar2325.github.io/my-obscura-mcp/
+- Site: https://obscura-agent-browser.aksharbhesaniya.com/
 - Repository (Dockerfile, Caddyfile, update workflow): https://github.com/Akshar2325/my-obscura-mcp
 - Upstream project: https://github.com/h4ckf0r0day/obscura
 - Maintainer: Akshar Bhesaniya — https://github.com/Akshar2325 · aksharbhesaniya@gmail.com
@@ -22,20 +22,20 @@ Written for developers and AI agents deploying the server on Render or Hugging F
 
 ## Documentation
 
-- [Deployment guide](https://akshar2325.github.io/my-obscura-mcp/): the complete setup, with tabs for Render and Hugging Face and copyable Caddyfile, Dockerfile and workflow.
-- [Support and contact](https://akshar2325.github.io/my-obscura-mcp/contact.html): bug reports, feature requests, and the maintainer.
-- [Full guide as one Markdown file](https://akshar2325.github.io/my-obscura-mcp/llms-full.txt): the entire technical documentation in a single fetch, with every command and file.
+- [Deployment guide](https://obscura-agent-browser.aksharbhesaniya.com/): the complete setup, with tabs for Render and Hugging Face and copyable Caddyfile, Dockerfile and workflow.
+- [Support and contact](https://obscura-agent-browser.aksharbhesaniya.com/contact.html): bug reports, feature requests, and the maintainer.
+- [Full guide as one Markdown file](https://obscura-agent-browser.aksharbhesaniya.com/llms-full.txt): the entire technical documentation in a single fetch, with every command and file.
 
 ## Guide sections
 
-- [Why Obscura MCP](https://akshar2325.github.io/my-obscura-mcp/#why): zero-Chromium architecture, memory footprint, stealth mode, native auth.
-- [Free tier comparison](https://akshar2325.github.io/my-obscura-mcp/#compare): Render (512 MB, private repo, custom domain) versus Hugging Face Spaces (16 GB, 2 vCPU, public Space).
-- [Step 1 — Generate the API key](https://akshar2325.github.io/my-obscura-mcp/#step-1): `OBSCURA_MCP_TOKEN` generation on macOS/Linux, Python, and Windows PowerShell.
-- [Step 2 — Deploy the Docker image](https://akshar2325.github.io/my-obscura-mcp/#step-2): Render and Hugging Face walkthroughs, Caddyfile, Dockerfile, single-port contract, custom domain.
-- [Step 3 — Connect your MCP client](https://akshar2325.github.io/my-obscura-mcp/#step-3): endpoint, Bearer header, curl verification, client JSON, the API Key field trap.
-- [Step 4 — Keep alive and update](https://akshar2325.github.io/my-obscura-mcp/#step-4): cron-job.org intervals and the bi-weekly GitHub Actions workflow.
-- [Troubleshooting](https://akshar2325.github.io/my-obscura-mcp/#troubleshooting): 401s, cold starts, 502s, private Spaces, broken version tags, empty tool lists.
-- [FAQ](https://akshar2325.github.io/my-obscura-mcp/#faq): cost, credit cards, cold starts, host choice, token rotation, updates.
+- [Why Obscura MCP](https://obscura-agent-browser.aksharbhesaniya.com/#why): zero-Chromium architecture, memory footprint, stealth mode, native auth.
+- [Free tier comparison](https://obscura-agent-browser.aksharbhesaniya.com/#compare): Render (512 MB, private repo, custom domain) versus Hugging Face Spaces (16 GB, 2 vCPU, public Space).
+- [Step 1 — Generate the API key](https://obscura-agent-browser.aksharbhesaniya.com/#step-1): `OBSCURA_MCP_TOKEN` generation on macOS/Linux, Python, and Windows PowerShell.
+- [Step 2 — Deploy the Docker image](https://obscura-agent-browser.aksharbhesaniya.com/#step-2): Render and Hugging Face walkthroughs, Caddyfile, Dockerfile, single-port contract, custom domain.
+- [Step 3 — Connect your MCP client](https://obscura-agent-browser.aksharbhesaniya.com/#step-3): endpoint, Bearer header, curl verification, client JSON, the API Key field trap.
+- [Step 4 — Keep alive and update](https://obscura-agent-browser.aksharbhesaniya.com/#step-4): cron-job.org intervals and the bi-weekly GitHub Actions workflow.
+- [Troubleshooting](https://obscura-agent-browser.aksharbhesaniya.com/#troubleshooting): 401s, cold starts, 502s, private Spaces, broken version tags, empty tool lists.
+- [FAQ](https://obscura-agent-browser.aksharbhesaniya.com/#faq): cost, credit cards, cold starts, host choice, token rotation, updates.
 
 ## Source files
 
@@ -46,4 +46,4 @@ Written for developers and AI agents deploying the server on Render or Hugging F
 ## Optional
 
 - [Design reference](https://github.com/Akshar2325/my-obscura-mcp/blob/main/DESIGN.md): the token system behind this documentation site.
-- [Maintainer résumé](https://akshar2325.github.io/my-obscura-mcp/public/resume.pdf): PDF.
+- [Maintainer résumé](https://obscura-agent-browser.aksharbhesaniya.com/public/resume.pdf): PDF.

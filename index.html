@@ -10,15 +10,15 @@
   <meta name="description" content="Deploy Obscura, a zero-Chromium Rust and V8 headless browser MCP server, free on Render or Hugging Face Spaces with Bearer token auth and a keep-alive cron.">
   <meta name="robots" content="index, follow, max-image-preview:large">
   <meta name="author" content="Akshar Bhesaniya">
-  <link rel="canonical" href="https://akshar2325.github.io/my-obscura-mcp/">
+  <link rel="canonical" href="https://obscura-agent-browser.aksharbhesaniya.com/">
   <link rel="alternate" type="text/markdown" href="./llms-full.txt" title="Full documentation in Markdown">
 
   <meta property="og:type" content="article">
   <meta property="og:site_name" content="Obscura MCP Docs">
   <meta property="og:title" content="Self-Host Obscura Browser MCP for Free">
   <meta property="og:description" content="A Rust + V8 headless browser MCP server on a free tier: zero Chromium, ~30–60 MB RAM, stealth mode, cookies, screenshots, Bearer token auth.">
-  <meta property="og:url" content="https://akshar2325.github.io/my-obscura-mcp/">
-  <meta property="og:image" content="https://akshar2325.github.io/my-obscura-mcp/public/og-image.png">
+  <meta property="og:url" content="https://obscura-agent-browser.aksharbhesaniya.com/">
+  <meta property="og:image" content="https://obscura-agent-browser.aksharbhesaniya.com/public/og-image.png">
   <meta property="og:image:type" content="image/png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
@@ -32,7 +32,7 @@
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Self-Host Obscura Browser MCP for Free">
   <meta name="twitter:description" content="Deploy a zero-Chromium Rust + V8 browser MCP server on Render or Hugging Face Spaces, lock it with a Bearer token, keep it awake with /health.">
-  <meta name="twitter:image" content="https://akshar2325.github.io/my-obscura-mcp/public/og-image.png">
+  <meta name="twitter:image" content="https://obscura-agent-browser.aksharbhesaniya.com/public/og-image.png">
   <meta name="twitter:image:alt" content="Obscura MCP: self-host a browser MCP for free.">
 
   <link rel="icon" href="./public/favicon.svg" type="image/svg+xml">
@@ -68,7 +68,7 @@
     "@type": "TechArticle",
     "headline": "Self-Host Obscura Browser MCP for Free",
     "description": "Deploy Obscura, a zero-Chromium Rust and V8 headless browser MCP server, free on Render or Hugging Face Spaces with Bearer token auth and a keep-alive cron.",
-    "image": "https://akshar2325.github.io/my-obscura-mcp/public/og-image.png",
+    "image": "https://obscura-agent-browser.aksharbhesaniya.com/public/og-image.png",
     "datePublished": "2026-12-08",
     "dateModified": "2026-12-08",
     "inLanguage": "en",
@@ -85,7 +85,7 @@
     },
     "mainEntityOfPage": {
       "@type": "WebPage",
-      "@id": "https://akshar2325.github.io/my-obscura-mcp/"
+      "@id": "https://obscura-agent-browser.aksharbhesaniya.com/"
     },
     "about": {
       "@type": "SoftwareApplication",
@@ -118,25 +118,25 @@
         "@type": "HowToStep",
         "name": "Generate a secret API key",
         "text": "Create a value of at least 32 characters for OBSCURA_MCP_TOKEN. Obscura requires it whenever it binds to a public interface and rejects requests without it with 401 Unauthorized.",
-        "url": "https://akshar2325.github.io/my-obscura-mcp/#step-1"
+        "url": "https://obscura-agent-browser.aksharbhesaniya.com/#step-1"
       },
       {
         "@type": "HowToStep",
         "name": "Deploy the Docker image",
         "text": "Run the repository's Dockerfile with its Caddyfile on Render (port $PORT, default 10000) or Hugging Face Spaces (port 7860). Caddy answers /health and proxies /mcp to Obscura on 127.0.0.1:8000.",
-        "url": "https://akshar2325.github.io/my-obscura-mcp/#step-2"
+        "url": "https://obscura-agent-browser.aksharbhesaniya.com/#step-2"
       },
       {
         "@type": "HowToStep",
         "name": "Connect your MCP client",
         "text": "Add the endpoint https://your-domain/mcp with the header Authorization: Bearer <token>, using HTTP transport rather than stdio.",
-        "url": "https://akshar2325.github.io/my-obscura-mcp/#step-3"
+        "url": "https://obscura-agent-browser.aksharbhesaniya.com/#step-3"
       },
       {
         "@type": "HowToStep",
         "name": "Keep it awake and up to date",
         "text": "Ping https://your-domain/health every 14 minutes on Render or every 24 hours on Hugging Face Spaces, and let the included GitHub Actions workflow bump OBSCURA_VERSION on the 1st and 16th of each month.",
-        "url": "https://akshar2325.github.io/my-obscura-mcp/#step-4"
+        "url": "https://obscura-agent-browser.aksharbhesaniya.com/#step-4"
       }
     ]
   }

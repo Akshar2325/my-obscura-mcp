@@ -7,6 +7,7 @@ public/
 sitemap.xml
 robots.txt
 llms.txt
+CNAME
 llms-full.txt
 .nojekyll
 DESIGN.md
