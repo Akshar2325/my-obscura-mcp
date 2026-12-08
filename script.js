@@ -47,6 +47,10 @@
     });
   });
 
+  /* ---------- Footer year ----------------------------------------------- */
+  var year = String(new Date().getFullYear());
+  $$('[data-year]').forEach(function (element) { element.textContent = year; });
+
   var scheme = window.matchMedia('(prefers-color-scheme: light)');
   function onScheme(event) {
     if (!readStored()) applyTheme(event.matches ? 'light' : 'dark', false);
